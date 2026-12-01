@@ -4,8 +4,9 @@ Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **126 o
 outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up.
 
 - Tall, male, boy and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
-  reshaped to Barbara's own body, measured from her two outfits: chest, waist, hips, arms and legs match hers, so all
-  Barbaras share the same proportions. Clothing keeps its distance from the body; capes, skirts and big sleeves are left loose.
+  reshaped to Barbara's own body surface, measured on her Summertime model: bust, stomach, waist, hips, legs, arms and
+  hands match hers, so all Barbaras share the same body. Clothing keeps its distance from the body; capes, skirt hems,
+  wide trousers and big sleeves are left loose.
 - Every `.blend` is **self-contained**: all textures are packed, and each character's collection holds everything it needs (rig, meshes,
   head and light-direction helpers). Open it, or **File → Append → `NNN Name.blend` → Collection → `NNN Name`** into your own scene.
 - Men's and boys' outfits get Barbara's skin and a smooth torso (no painted or sculpted muscles). On all other
@@ -95,7 +96,7 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 020 | Childe | tall man → refit + body fit |
 | 021 | Chiori | same body type as Barbara (exact skeleton) → body fit |
 | 022 | Chongyun | boy → refit + body fit |
-| 023 | Citlali | refit to Barbara |
+| 023 | Citlali | same body type, own skeleton → refit + body fit |
 | 024 | Clorinde | tall woman → refit + body fit |
 | 025 | Collei | same body type as Barbara (exact skeleton) → body fit |
 | 026 | Cyno | boy → refit + body fit |
@@ -142,7 +143,7 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 067 | Klee | kid → refit + body fit |
 | 068 | Kujou Sara | tall woman → refit + body fit |
 | 069 | Kuki Shinobu | same body type as Barbara (exact skeleton) → body fit |
-| 070 | Lan Yan | refit to Barbara |
+| 070 | Lan Yan | same body type, own skeleton → refit + body fit |
 | 071 | Layla | same body type as Barbara (exact skeleton) → body fit |
 | 072 | Linette | same body type as Barbara (exact skeleton) → body fit |
 | 073 | Lisa | tall woman → refit + body fit |
@@ -154,7 +155,7 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 079 | Mona (Alternate) | same body type as Barbara (exact skeleton) → body fit |
 | 080 | Mona (Censored) | same body type as Barbara (exact skeleton) → body fit |
 | 081 | Mona | same body type as Barbara (exact skeleton) → body fit |
-| 082 | Mualani | refit to Barbara |
+| 082 | Mualani | same body type, own skeleton → refit + body fit |
 | 083 | Naganohara Yoimiya | same body type as Barbara (exact skeleton) → body fit |
 | 084 | Nahida | kid → refit + body fit |
 | 085 | Navia | tall woman → refit + body fit |
@@ -183,7 +184,7 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 108 | Sucrose | same body type as Barbara (exact skeleton) → body fit |
 | 109 | Thoma | tall man → refit + body fit |
 | 110 | Tighnari | boy → refit + body fit |
-| 111 | Varesa | refit to Barbara |
+| 111 | Varesa | same body type, own skeleton → refit + body fit |
 | 112 | Venti | boy → refit + body fit |
 | 113 | Wanderer | boy → refit + body fit |
 | 114 | Wriothesley | tall man → refit + body fit |
@@ -198,7 +199,7 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 123 | Yanfei | same body type as Barbara (exact skeleton) → body fit |
 | 124 | YaoYao | kid → refit + body fit |
 | 125 | Yelan | tall woman → refit + body fit |
-| 126 | Yumemizuki Mizuki | refit to Barbara |
+| 126 | Yumemizuki Mizuki | same body type, own skeleton → refit + body fit |
 | 127 | Yun Jin | same body type as Barbara (exact skeleton) → body fit |
 | 128 | Zhongli | tall man → refit + body fit |
 
