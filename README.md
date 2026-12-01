@@ -1,6 +1,6 @@
 # Barbara Swapped Clothes
 
-Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **126 other characters**, plus her own two
+Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **145 other characters**, plus her own two
 outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up.
 
 - Tall, male, boy and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
@@ -12,6 +12,8 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
 - Men's and boys' outfits get Barbara's skin and a smooth torso (no painted or sculpted muscles). On all other
   outfits the exposed skin is tinted to Barbara's skin tone.
 - Barbara's hair has her cap's hand-painted shadow removed; her Summertime choker is painted out on refit necks.
+- Every Barbara has a neck of her own width, blended into the outfit; chokers and high collars made for a thicker
+  neck are tightened to hers.
 
 ## Download
 
@@ -23,7 +25,6 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 |---|---|
 | `Barbara Swaps/NNN Name.blend` | one Barbara per file (self-contained) |
 | `Barbara Swaps/NNN Name.png` | turnaround render: front, left, right, back |
-| `Barbara Outfit Lineup.blend` | all Barbaras on a grid, linked from `Barbara Swaps/` (needs that folder next to it) |
 | `Barbara Noelle Clothes Swap.blend` | Barbara and Noelle with swapped outfits, hats and roses |
 
 **Requires Blender 5.2 LTS or newer.** Older versions may not open these files correctly.
@@ -202,12 +203,37 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 | 126 | Yumemizuki Mizuki | same body type, own skeleton → refit + body fit |
 | 127 | Yun Jin | same body type as Barbara (exact skeleton) → body fit |
 | 128 | Zhongli | tall man → refit + body fit |
+| 129 | Aino | kid → refit + body fit (GIMI dump, rebuilt rig) |
+| 130 | Columbina | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
+| 131 | Dahlia | boy → refit + body fit (GIMI dump, rebuilt rig) |
+| 132 | Durin | boy → refit + body fit (GIMI dump, rebuilt rig) |
+| 133 | Escoffier | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 134 | Flins | tall man → refit + body fit (GIMI dump, rebuilt rig) |
+| 135 | Ifa | tall man → refit + body fit (GIMI dump, rebuilt rig) |
+| 136 | Illuga | boy → refit + body fit (GIMI dump, rebuilt rig) |
+| 137 | Ineffa | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 138 | Jahoda | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 139 | Lauma | tall woman → refit + body fit |
+| 140 | Linnea | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
+| 141 | Lohen | boy → refit + body fit (GIMI dump, rebuilt rig) |
+| 142 | Nefer | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 143 | Nicole | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 144 | Prune | kid → refit + body fit (GIMI dump, rebuilt rig) |
+| 145 | Sandrone | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 146 | Varka | tall man → refit + body fit (GIMI dump, rebuilt rig) |
+| 147 | Zibai | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
 
-Not included: Asmoday (model files broken (mesh and rig do not match)); Dvalin (not a humanoid rig); La Signora (model files broken (mesh and rig do not match)); Paimon (not a humanoid rig). Characters newer than the GI-Assets collection (game version 5.6+) are not included yet.
+Not included: —.
+
+Characters newer than the GI-Assets collection come from GI-Model-Importer-Assets dumps (marked "GIMI dump" above).
+Those dumps have no skeleton: bone names were recovered by matching each bone's weighted vertex centre to the shared
+Genshin skeleton of its body type, then rebuilt. They also have no shadow ramps, so Barbara's ramps are used.
+Columbina's face mask and the characters' effect meshes are left out.
 
 ## Credits
 
 - Genshin Impact characters and assets © HoYoverse / miHoYo. This is a non-commercial fan project.
-- Character models and textures: [GI-Assets](https://github.com/zeroruka/GI-Assets) by zeroruka.
+- Character models and textures: [GI-Assets](https://github.com/zeroruka/GI-Assets) by zeroruka; newer characters
+  from [GI-Model-Importer-Assets](https://github.com/SilentNightSound/GI-Model-Importer-Assets) by SilentNightSound.
 - Toon shader: [Festivity's Blender miHoYo shaders](https://github.com/festivize/Blender-miHoYo-Shaders); setup via
   [HoYoverse Setup Wizard](https://github.com/michael-gh1/Addons-And-Tools-For-Blender-miHoYo-Shaders).
