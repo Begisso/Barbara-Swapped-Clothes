@@ -9,8 +9,11 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
   wide trousers and big sleeves are left loose.
 - Every `.blend` is **self-contained**: all textures are packed, and each character's collection holds everything it needs (rig, meshes,
   head and light-direction helpers). Open it, or **File → Append → `NNN Name.blend` → Collection → `NNN Name`** into your own scene.
-- Men's and boys' outfits get Barbara's skin and a smooth torso (no painted or sculpted muscles). On all other
-  outfits the exposed skin is tinted to Barbara's skin tone.
+- Exposed skin uses Barbara's own skin colour and skin shading on every outfit. Men's and boys' outfits also get a
+  smooth torso (no painted or sculpted muscles).
+- **Head accessories come along**: hats, hoods, headdresses, hair ornaments and glasses are fitted to Barbara's head. Hair
+  goes under closed hoods, hats paint their shadow into her hair. What belongs to the other character's body stays off:
+  hair, animal ears, horns, tails, eyes; so do masks that would hide her face.
 - Barbara's hair has her cap's hand-painted shadow removed; her Summertime choker is painted out on refit necks.
 - Every Barbara has a neck of her own width, blended into the outfit; chokers and high collars made for a thicker
   neck are tightened to hers.
@@ -227,8 +230,15 @@ Not included: —.
 
 Characters newer than the GI-Assets collection come from GI-Model-Importer-Assets dumps (marked "GIMI dump" above).
 Those dumps have no skeleton: bone names were recovered by matching each bone's weighted vertex centre to the shared
-Genshin skeleton of its body type, then rebuilt. They also have no shadow ramps, so Barbara's ramps are used.
-Columbina's face mask and the characters' effect meshes are left out.
+Genshin skeleton of its body type, then rebuilt. They also have no shadow ramps, so a neutral ramp is used.
+Columbina's face mask, Aino's mechanical arm and the characters' effect meshes are left out.
+
+## How it was made
+
+- [HISTORY.md](HISTORY.md): what was built and fixed, in order.
+- [CLAUDE.md](CLAUDE.md): the working rules of the project.
+- [.claude/skills](.claude/skills): the two Claude Code skills with all scripts: `genshin-outfit-swap` (this pack) and
+  `video-to-blender-animation` (Barbara's burst animation ported from video).
 
 ## Credits
 
