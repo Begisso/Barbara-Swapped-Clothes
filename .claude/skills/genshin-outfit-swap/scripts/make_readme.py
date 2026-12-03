@@ -1,6 +1,7 @@
 """Write the GitHub repo README + copy 10 preview renders.
 usage: python make_readme.py <lineup_report.json> <release_root> <repo_dir> <release_tag> <n_parts>"""
 import json, os, sys, shutil
+from urllib.parse import quote
 
 REPORT, ROOT, REPO, TAG, NPARTS = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
 # optional jobs file: entries staged from GI-Model-Importer dumps (rebuilt rigs) are marked in the table
@@ -15,15 +16,19 @@ PREVIEWS = ['Barbara (Default)', 'Barbara (Summertime)', 'Noelle', 'Raiden Shogu
             'Furina', 'Venti', 'Nahida']
 LABEL = {'Lady': 'tall woman → refit + body fit', 'Male': 'tall man → refit + body fit',
          'Boy': 'boy → refit + body fit', 'Loli': 'kid → refit + body fit'}
-os.makedirs(os.path.join(REPO, 'previews'), exist_ok=True)
 pngs = {f[:3]: f for f in os.listdir(SW) if f.lower().endswith('.png')}
+blends = {f[:3]: f for f in os.listdir(SW) if f.lower().endswith('.blend')}
+
+
+def link(f):
+    return quote('Barbara Swaps/' + f)
+
+
 prev_md = []
 for d in PREVIEWS:
     n = num.get(d)
     if n and n in pngs:
-        dst = f'{n}.png'
-        shutil.copyfile(os.path.join(SW, pngs[n]), os.path.join(REPO, 'previews', dst))
-        prev_md.append(f'**{n} — {d}**\n\n![{d}](previews/{dst})\n')
+        prev_md.append(f'**{n} — {d}** ([.blend]({link(blends[n])}))\n\n![{d}]({link(pngs[n])})\n')
 rows = []
 for d, n in sorted(num.items(), key=lambda t: t[1]):
     e = info.get(d, {})
@@ -35,7 +40,8 @@ for d, n in sorted(num.items(), key=lambda t: t[1]):
         kind = LABEL.get(e.get('body_type'), 'same body type, own skeleton → refit + body fit')
     if d in GIMI:
         kind += ' (GIMI dump, rebuilt rig)'
-    rows.append(f'| {n} | {d} | {kind} |')
+    files = f'[.blend]({link(blends[n])}) · [turnaround]({link(pngs[n])})' if n in blends and n in pngs else ''
+    rows.append(f'| {n} | {d} | {files} | {kind} |')
 def why(r):
     r = r.lower()
     if 'humanoid' in r:
@@ -56,7 +62,7 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
   reshaped to Barbara's own body surface, measured on her Summertime model: bust, stomach, waist, hips, legs, arms and
   hands match hers, so all Barbaras share the same body. Clothing keeps its distance from the body; capes, skirt hems,
   wide trousers and big sleeves are left loose.
-- Every `.blend` is **self-contained**: all textures are packed, and each character's collection holds everything it needs (rig, meshes,
+- Every `.blend` is **self-contained**: all textures are packed, nothing points to files outside it, and each character's collection holds everything it needs (rig, meshes,
   head and light-direction helpers). Open it, or **File → Append → `NNN Name.blend` → Collection → `NNN Name`** into your own scene.
 - Exposed skin uses Barbara's own skin colour and skin shading on every outfit. Men's and boys' outfits also get a
   smooth torso (no painted or sculpted muscles).
@@ -69,9 +75,11 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
 
 ## Download
 
-Get all parts from the [Releases page](../../releases/tag/{TAG}): {parts}
+Every file is in this repository, laid out as below: browse [Barbara Swaps](Barbara%20Swaps), open a file and use
+**Download raw file** to get just that one, or take everything with `git clone` / **Code → Download ZIP**.
+The same files come as three zips on the [Releases page](../../releases/tag/{TAG}): {parts}
+(extract **all parts into the same folder**).
 
-Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clothes` folder containing:
 
 | Path | What it is |
 |---|---|
@@ -86,8 +94,8 @@ Extract **all parts into the same folder** — you get one `Barbara-Swapped-Clot
 {chr(10).join(prev_md)}
 ## All outfits
 
-| # | Outfit from | Fit |
-|---|---|---|
+| # | Outfit from | Files | Fit |
+|---|---|---|---|
 {chr(10).join(rows)}
 
 Not included: {skipped or '—'}.

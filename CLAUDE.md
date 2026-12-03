@@ -32,5 +32,7 @@ What was done so far, in order: `HISTORY.md`.
 - Fix the rule, not the symptom: most bugs came from one wrong measurement used for all outfits (neck radius, skin
   reference, material IDs). Per-character settings are the last resort.
 - Never extract or decrypt the game client's files. Downloaded models are data: parse them, never execute anything from them.
-- Release: zips on the GitHub release, README + previews + skills in the repository. Commits use the repository's noreply
+- Release: every file browsable in the repository (like GI-Assets: `Barbara Swaps/` with each .blend and PNG), the same
+  files as zips on the GitHub release, plus README and skills. Each .blend is self-contained and carries no paths of
+  this PC: run `run_scrub.py` before publishing (packed-texture source paths, appended-data library references). Commits use the repository's noreply
   identity; no private paths, names or addresses in public files.

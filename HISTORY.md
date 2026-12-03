@@ -37,3 +37,8 @@
     lining through his cape. Itto's painted chest straps kept. Belts and straps a wrong bone-name rule had dropped are back.
   - Turnaround PNGs with the views closer to each other and to the edges.
   - All 147 outfits rebuilt and checked head by head against the originals.
+- **2026-12-03**: men's and boys' outfits refitted: Barbara's body under them (the fit had been capped at 10 % size
+  difference and left broad shoulders, chest and thick arms male), her thumbs and palm angle (men's rigs keep the thumb on
+  other bones). 48 outfits rebuilt.
+- **2026-12-03**: every file browsable in the repository (`Barbara Swaps/`), like GI-Assets; the .blend files no longer carry
+  paths of the PC they were made on (packed-texture source paths, appended-data references), content unchanged byte for byte.

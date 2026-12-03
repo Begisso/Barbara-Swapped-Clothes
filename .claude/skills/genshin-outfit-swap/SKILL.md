@@ -332,6 +332,24 @@ through a hood. Ears, horns, tattoos, eyes and hair of the donor are body: they 
 **Tails** are body: islands on `+Tail` bones are dropped (`TAIL_KEEP`: Sayu's costume tail, Yelan's fur; `TAIL_EXTRA`
 for rebuilt rigs: Durin; also Aino's stowed mechanical arm). Face masks and helmets (Dottore, Dainsleif, IlCapitano, Freminet, Varesa, Columbina) are dropped.
 `LAYER_IN`: belts/trousers pulled in under a coat (Razor).
+**Men's and boys' outfits** ("male anatomy is god awful", "abnormal hands bending"; Male/Boy only, girls unchanged):
+- Body: `_plan_one` capped the outfit/Barbara size ratio `c` at 1.1, but men's bodies are 10-50 % larger, and bins
+  beyond the body window (broad shoulders, chest, thick arms) counted as loose cloth and stayed male-sized. Now
+  `bodyfit4.CMAX = 1.5` for them plus 3 more measure/plan/apply passes (`male_passes`; hands and torso smoothing only
+  on the first). Torso deviation 0.04-0.13 -> 0.005-0.023, like the girls' outfits. Check `fit4_dev_after` per type.
+- Thumbs: men's rigs carry the thumb on `DMZ L/R 01-03` (no `Finger0`), rebuilt rigs on a nameless `+GIMI0` chain
+  (Varka's hangs under the ring finger). As non-core bones it followed the hand rigidly at the man's angle. `conform`
+  aliases it to Barbara's `Finger0/01/02` (log `thumb_alias`), `bodyfit3.THUMB_ALIAS` gives it thumb factors.
+- Palm roll: shortest-arc segment rotation kept the donor's palm angle; `palm=True` matches forearm, hand and finger
+  bones by segment + palm normal (from the knuckles). Judge hands in close renders (`render_hand.py`), not turnarounds.
+**Published .blend files remember the machine**: packed images keep their source path, appended data keeps a
+library reference to its source file (stage files, the shader file), file browsers keep their folder: user name and
+folders were in every release file until 2026-12-03. `run_scrub.py` (`patch_private.py` on the decompressed file:
+absolute paths blanked, image paths -> `//textures/<name>`, embedded PNG/JPEG bytes untouched; `resave.py`;
+`fingerprint.py` before/after must match; `verify_private.py` byte scan) writes them under a neutral `subst` drive
+so the saved file path is neutral too. The repository holds every file (`Barbara Swaps/`), pushed in batches < 2 GB.
+**Counts** live in three places: README (`make_readme.py`), release notes and the repository description
+(`gh repo edit --description`; it said 126 long after 147 were out). Update all three on every release.
 **Staged files must be self-contained**: IlCapitano's textures sat in a temp folder that vanished and he was all black
 for two releases; `pack_stage` them.
 **Outlines**: an unmapped material slot makes the Outlines modifier draw its shell over the surface (Body2 of Columbina,
@@ -383,3 +401,5 @@ that came through back toward the body. Only hidden points, only as far as the f
   HISTORY.md pushed to the public repo with `sync_public.py` (paths and personal details scrubbed).
 - **2026-12-03**: final check of all turnarounds found belts/straps dropped by the +LetF rule, Nicole's thigh through her
   skirt, Venti's lining through his cape, Aino's arm in floating pieces -> fixed (above), all 147 rebuilt again.
+- **2026-12-03 (later)**: user: all files browsable on GitHub like GI-Assets, and the .blend files independent -> private paths
+  scrubbed from all .blend files, every file pushed to the repository, README links each one, zips re-uploaded.

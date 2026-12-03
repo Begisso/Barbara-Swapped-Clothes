@@ -165,6 +165,8 @@ def measure(objs, rig_loc, F, z_crotch):
 
 
 TYPE_Q = 1.0      # set per outfit: refitted kid/boy bodies come out thicker than the body/cloth threshold
+CMAX = 1.1        # set per outfit: men's/boys' bodies are 10-50 % larger than Barbara's; capped at 1.1 their hidden body was
+                  # assumed only 10 % larger and the rest never went ("male anatomy is god awful")
 
 
 def _w(q, k):
@@ -204,7 +206,7 @@ def _plan_one(Draw, R, k):
     w = _w(q, k)
     core = (w > 0.99) & np.isfinite(q)
     c = float(np.median(q[core])) if core.sum() >= 40 else 1.0
-    c = min(max(c, 0.9), 1.1)
+    c = min(max(c, 0.9), CMAX)
     Dp = np.where(w > 0, w * np.nan_to_num(Dm, nan=0.0) + (1 - w) * R * c, R * c)
     return Dp, w, c
 

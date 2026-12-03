@@ -911,8 +911,13 @@ def build_entry(idx, job):
             if (Vector((mid.x, mid.y)) - Vector((D['Bip001 Spine'].x, D['Bip001 Spine'].y))).length > 1.0:
                 raise RuntimeError('outfit mesh does not sit on its skeleton (broken model transforms)')
         parents_D = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
-        M, cinfo = build_bone_matrices(D, BJ, parents_D)
+        M, cinfo = build_bone_matrices(D, BJ, parents_D, palm=(BODYFIT.get('types', {}).get(job['display']) if BODYFIT else None) in ('Male', 'Boy'))
         info['scale'] = cinfo['scale']
+        info['thumb_alias'] = cinfo.get('thumb_alias')
+        if cinfo.get('thumb_map'):
+            import bodyfit3 as _bf3t
+            _bf3t.THUMB_ALIAS.update(cinfo['thumb_map'])
+        info['palm_roll'] = sorted(cinfo.get('palm_roll', {}))
         head_desc = {b.name for b in arm.data.bones[HEAD].children_recursive}
         meshes = [o for o in objs if o.type == 'MESH' and not o.name.startswith(('Face', 'EyeStar'))
                   and any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers)]
@@ -1117,7 +1122,18 @@ def build_entry(idx, job):
             _bf4.R_TORSO = V4['R']['torso']
             import layers as _layers
             snap_ = _layers.snapshot(outfit, loc_r, F4, cinfo['scale']) if opts.get('layers', '1') == '1' else None
+            _bf4.CMAX = 1.5 if male4 else 1.1
             info['bodyfit'] = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL, ZC, HF3, K, male=male4)
+            if male4:
+                # men's/boys' bodies are far from Barbara's: parts beyond the body window on the first pass (broad
+                # shoulders, chest, thick arms) only come within it once the rest has shrunk -> measure and fit again
+                info['fit4_passes'] = []
+                for _k in range(int(opts.get('male_passes', '3'))):
+                    bpy.context.view_layer.update()
+                    fh_ = _bf4.measure(outfit, loc_r, F4, ZC)
+                    PL_, st_ = _bf4.plans(fh_, V4['R'], male=True)
+                    r_ = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL_, ZC, None, None, male=False)
+                    info['fit4_passes'].append(dict(plan=st_, max_mm=r_.get('max_disp_mm')))
             if snap_ is not None:
                 bpy.context.view_layer.update()
                 info['layers'] = _layers.restore(snap_, outfit, loc_r)
