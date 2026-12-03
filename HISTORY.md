@@ -40,5 +40,18 @@
 - **2026-12-03**: men's and boys' outfits refitted: Barbara's body under them (the fit had been capped at 10 % size
   difference and left broad shoulders, chest and thick arms male), her thumbs and palm angle (men's rigs keep the thumb on
   other bones). 48 outfits rebuilt.
+- **2026-12-03**: Barbara's hand pose checked on all 147 outfits with a fixed camera; Varka's arm and hand fixed (his rebuilt rig hung the upper arm on collarbone bones and had the
+  palm on a finger bone and an extra fingertip bone). Head accessories keep their true size relative to the head (kids'
+  hats had been held ~11 % too big); Klee's cap made smaller still.
 - **2026-12-03**: every file browsable in the repository (`Barbara Swaps/`), like GI-Assets; the .blend files no longer carry
   paths of the PC they were made on (packed-texture source paths, appended-data references), content unchanged byte for byte.
+- **2026-12-03**: clothes placed from the hip joints on every rig (each rig puts its root/pelvis joint somewhere else; on
+  boys' rigs coat skirts and shorts tops had landed ~3 cm off against the legs), coat tails below the waist no longer
+  squeezed up by the shorter spine (Freminet's coat was 5 cm short), the groin of men's, boys', kids' and tall women's
+  outfits filled out to Barbara's body (it had dipped up to 2.4 cm inside her thighs), visible skin of men's outfits
+  exactly on her body, and loose coats, capes and tails smoothed along the garment (the fit had printed ripples and her
+  hip/shoulder-blade bumps into them). Built for review, not published.
+- **2026-12-03**: the men's and boys' outfits are out (user: "males are all failed. Remove males and boys"): 48 outfits
+  removed, every rule that existed only for them removed from the pipeline, the remaining 99 (girls, tall women, kids,
+  Barbara's own two) renumbered 001-099 and rebuilt. Sandrone now has a neck: her own was on the face part of the dump,
+  and her high collar had made the build think a neck was there.

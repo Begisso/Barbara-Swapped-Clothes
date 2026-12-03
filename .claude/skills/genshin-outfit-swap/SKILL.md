@@ -1,9 +1,16 @@
 ---
 name: genshin-outfit-swap
-description: Swap outfits between Genshin Impact character models in Blender (HoYoverse/Festivity shader setup), put one character's head on another character's outfit for every body type (Girl, Lady, Boy, Male, Loli), refitting tall and kid outfits to the target's proportions. Build lineups and per-outfit .blend files with turnaround renders, and adapt hand-painted hat shadows in the hair textures. Use when the user asks for a clothes/outfit/costume swap, "put X in Y's clothes", a lineup of a character in all outfits, or head-accessory shadow fixes.
+description: Swap outfits between Genshin Impact character models in Blender (HoYoverse/Festivity shader setup), put one character's head on another character's outfit (girls', tall women's and kids' outfits: Girl, Lady, Loli; men's and boys' outfits are not done), refitting tall and kid outfits to the target's proportions. Build lineups and per-outfit .blend files with turnaround renders, and adapt hand-painted hat shadows in the hair textures. Use when the user asks for a clothes/outfit/costume swap, "put X in Y's clothes", a lineup of a character in all outfits, or head-accessory shadow fixes.
 ---
 
 # Genshin outfit swap / Barbara lineup
+
+**Scope (user, 2026-12-03): girls', tall women's and kids' outfits only.** Men's and boys' outfits were removed
+after many rounds of fixes ("males are all failed. Remove males and boys"), and every rule that existed only for
+them went too: men's fit passes and size cap, the unsmoothed men's fit and torso flattening, the men's skin mask and
+muscle-texture flattening, skin projection onto her surface, palm roll, men's thumb bones, palm/fingertip repairs,
+per-character tables for men. Don't build Male/Boy donors (types in `profiles7.json`) unless the user asks again.
+What is said about men below is history. The 99 outfits are numbered 001-099 (`numbering99.json`).
 
 All Blender work is headless: `blender -b file.blend --python script.py -- args`. The source `.blend` files are **only read**.
 Results are always saved to new files. Never overwrite a file the user has saved since our last build: compare
@@ -50,7 +57,7 @@ The shader is Festivity's v3.4 (`<ART>\Genshin Shader Festivities\Blender-miHoYo
   Noelle's headdress = top-of-head behind the bangs; roses = hair-material pieces off to the side at temple height).
   Always verify by rendering the selection isolated.
 
-## 3. Refit tall/kid/male outfits to the target body (`conform.py`)
+## 3. Refit tall-woman and kid outfits to the target body (`conform.py`)
 - Uniform scale = target head-joint height / donor head-joint height. Then, per core Bip001 segment, stretch along the
   segment only (girth kept) and rotate it onto the target segment. Non-core bones (skirts, capes, bags, twist) follow their
   nearest core ancestor rigidly. Blend with LBS using the outfit's own weights; shape keys too.
@@ -58,6 +65,19 @@ The shader is Festivity's v3.4 (`<ART>\Genshin Shader Festivities\Blender-miHoYo
   (`align_roll` with the transformed z-axis).
 - Same-body donors (scale 1, all k = 1) are exact: keep the donor's neck. Refit donors: drop the donor's face-to-neck
   connector and use the target's own (Barbara Summertime's 163-vert neck piece, with her painted choker inpainted out).
+- **Root and pelvis are placed from the hip joints** (`hip_align`, every rig). 'Bip001' and 'Bip001 Pelvis' heads
+  are rig-construction points, not anatomy, and the same per body type: boys' rigs 2.9 cm to the side, 1.8 cm in
+  front, 1.2 cm below the hip-joint midpoint; Barbara's 1.2 cm behind it; Klee/Aether exactly on it. Mapping them
+  onto each other put everything hanging from them (the hip helper '+PelvisTwist CF A01' is a child of the ROOT,
+  4k verts on Freminet) ~3 cm off against the thigh-weighted legs: lumpy shorts, a round "bloomer" crotch, short
+  coats ("what is that with freminet"). Offset logged as `hip_align_mm` (0 for Barbara-layout rigs); > 6 cm = a
+  broken rig measurement, not applied.
+- **Below the waist, spine bones hand over to the hip anchor** (`low_torso` → `lbs_positions(low=...)`): from the
+  donor's Spine joint down to the hip joints the spine-following bones blend into the hip-anchored pelvis matrix.
+  The Spine segment ratio (Barbara 0.82 of a scaled boy, 0.65 of a kid) otherwise squeezed coat tails far below it
+  upward: Freminet's coat ended 5 cm above where his straps sit; Klee's and Diona's tops were short too.
+- Check with `render_hips.py` (camera on the hip-joint midpoint, donors scaled by s) + `ovl_compose.py`
+  (donor | build | build with the donor's silhouette in cyan): hem heights, gaps between the legs, straight hang.
 
 ### 3b-v4. CURRENT (`bodyfit4.py`, `compute_ref4.py`, `make_off.py`, `compute_ref4b.py` → `profiles6.json`)
 User feedback on v3, each a rule now:
@@ -97,28 +117,29 @@ Other fixes in this round (`build_lineup.py`, `skinfix.py`, `neckseam.py`):
   `neck_single.py` close-ups per single, `sym_check.py`, contact sheets `contact.py`. Full-lineup renders run out
   of GPU memory — render singles.
 - The user dropped the lineup .blend (2026-12-01): release = singles + PNGs + Noelle swap only.
-Men's/boys' outfits ("abs? on Barbara? Seriously?" — Alhaitham's tight shirt; core principle: *only the clothes
-come over, re-adapted to her body; nothing of the donor's body survives*):
-- Delta is NOT low-passed for them (`SIGMA_MALE` = 1 bin): their small-scale torso shape IS sculpted pecs/abs.
-- First layer on the torso (|gap| < 1.5 cm from the measured surface, torso membership > 0.5, away from the
-  neckline/crotch ends) = skin AND tight shirts: its radial OFFSET from Barbara's R is smoothed along the mesh
-  (`_smooth_scalar`, 200 Jacobi steps, open edges pinned). Plain Laplacian/Taubin on positions shrank Zhongli's
-  limbs 13–19 % — smooth the offset, never positions, and only on the torso. Marked with POINT attr `bb_first`.
-- Stored custom normals: never replace them with geometric ones (that exposed the sculpted abs); rotate each by the
-  change of its vertex normal, both normal fields smoothed first (`_smooth_vec`, 30 its).
-- Textures (skinfix, `bb_first` texels of non-skin cloth): normal map RG = 0.5, lightmap G = max(g, 0.5), and
-  `flatten_painted_shading` on the diffuse: robust local mean (box r = 24 px, 3 passes excluding texels with
-  luminance outside 0.45–1.8× or a different chroma), written to all inliers — the painted abs lines AND their
-  highlights go, trims/gold/patterns stay. (v1 replaced only darker texels: faint abs remained.)
+(Men's/boys' rules - unsmoothed fit, torso offset smoothing, muscle-texture flattening - removed 2026-12-03.)
 - Skin on Hair/Dress atlases: normal skin rules but only on faces lying on the body (POINT attr `bb_onbody` from
   bodyfit4: any chain membership > 0.3, gap −3…+1.2 cm). Colour-only strict thresholds lost Ororon's thigh skin
   (5k texels); colour-only loose ones turned Alhaitham's gold cape trims and Zhongli's beige shirt into skin.
-- Male wide skin mask: darker-only (v < ref v) and s > 0.6 ref s, grown from confident skin (Zhongli's beige shirt).
 - Close-up QA: `stomach_single.py <single.blend> <out.png>` (front/low/side/back of the stomach) — compare old/new.
+- **Groin** (`bodyskin.fill_inside`, Lady/Loli = `HIP_TYPES`): the fit cannot see the inner thigh tops
+  (medial leg rays above the crotch are dropped, the torso table starts at the crotch), so a narrower donor crotch
+  stayed up to 2.4 cm INSIDE her thighs ("is between-legs still bent?"). In the hip band (crotch −20…+12 cm)
+  every point inside her surface (nearest chain) moves out onto it; a point of another mesh island within 1.2 cm
+  over it keeps min(old gap, 2 mm) above it (skin never comes through the shorts); leg pushes never cross the
+  midline. `dev_color.py` colours a build by distance from her surface (blue = inside) — the check for this.
+- **Loose layers are smoothed along the garment** (`bodyfit4.LOOSE_GAP` 0.8→2.5 cm, `LOOSE_ITERS` 40): the field
+  pushes each point by its own 5° × 1.3 cm body cell, which printed ripples and her hip/shoulder-blade bumps into
+  every coat, cape and tail ("outfits are still wavey. Like... all of them"). Off the body the displacement is
+  Jacobi-smoothed along mesh edges (vector field, not positions); on the body the exact field stays; hand-weighted
+  points excluded. Judge in Workbench geometry (`render_hips.py` / `render_bone.py` with env `WB=1`) next to the
+  donor — toon shading hides the waves at turnaround size.
 Necks ("neck is missing again. Sometimes neck thickness inconsistency" — Nilou screenshot, Navia vs Summertime):
-- Same-body (exact) outfits keep the donor's neck ONLY if a kept outfit vertex still touches the jaw seam (< 1 cm);
-  otherwise Barbara's neck piece is added and stitched like on refit bodies (`barbara_neck` in the report). Nilou,
-  Furina, Furina (Funingna), Ayaka (Fruhling) had NO neck: their neck island went to the head side.
+- Same-body (exact) outfits keep the donor's neck ONLY if the kept outfit covers >= 70 % of the jaw seam points
+  within 1 cm (`neck_cover` in the report); otherwise Barbara's neck piece is added and stitched like on refit bodies
+  (`barbara_neck`). Nilou, Furina, Furina (Funingna), Ayaka (Fruhling) had NO neck: their neck island went to the
+  head side. Sandrone's neck skin is on the dump's face part (never imported) and her high collar touched the jaw:
+  'any vertex within 1 cm' kept her neckless ("Sandrone neck does not exist") - hence coverage, not a touch.
 - `neckseam.fit_neckwear(neck, outfit)` on every entry: per height slice of Barbara's neck piece, her radius vs the
   outfit's innermost radius per angular sector (vertices + triangle centres + edge midpoints: lace bands are sparse).
   Hugging all round (>= 60 % of sectors) but 1.03–1.6x wider -> radial scale onto her neck (+2 mm); wide open
@@ -181,10 +202,9 @@ Necks ("neck is missing again. Sometimes neck thickness inconsistency" — Nilou
   family (Δh < 22°), not too dark, with a saturation floor (white bandages/fabric excluded), AND share the skin's
   material ID (the mode of lightmap alpha among near-skin texels). The ID test also keeps the darker painted muscle lines.
   Without the face reference, leather/fur with the same ID (0) was misread as skin.
-- Male/Boy outfits: skin → Barbara's flat skin (0.957, 0.835, 0.765), lightmap G → the median mid value (no painted
-  abs/pec shading), R/B → medians, normal map RG → 0.5. Then Laplacian-smooth the bare torso/upper-arm vertices
-  (dominant group in Spine…UpperArm, only verts whose faces are all skin, so clothing seams stay fixed), and rebuild the
-  custom normals (vertex normals on moved loops, old corner normals elsewhere, via `normals_split_custom_set`).
+- (Men's/boys' flat skin + smooth torso: removed with the men's outfits.)
+- Faces that go to her skin material get her lightmap on EVERY texel of their UV footprint (not only the texels
+  the colour test calls skin): the leftovers kept the donor's 'always shadow' values (Sandrone's back).
 - Other outfits: skin tone × clip(Barbara / donor median, 0.6–1.8); painted detail kept (Mualani's tan → Barbara's tone).
 - New textures go to `Generated Textures/skin/{name}_o{k}_{Diffuse,Lightmap,Normalmap}.png` on a material copy
   `"<mat> (Barbara skin)"`. Singles reuse them (`reuse_tex=1`), so build the lineup first.
@@ -332,16 +352,21 @@ through a hood. Ears, horns, tattoos, eyes and hair of the donor are body: they 
 **Tails** are body: islands on `+Tail` bones are dropped (`TAIL_KEEP`: Sayu's costume tail, Yelan's fur; `TAIL_EXTRA`
 for rebuilt rigs: Durin; also Aino's stowed mechanical arm). Face masks and helmets (Dottore, Dainsleif, IlCapitano, Freminet, Varesa, Columbina) are dropped.
 `LAYER_IN`: belts/trousers pulled in under a coat (Razor).
-**Men's and boys' outfits** ("male anatomy is god awful", "abnormal hands bending"; Male/Boy only, girls unchanged):
-- Body: `_plan_one` capped the outfit/Barbara size ratio `c` at 1.1, but men's bodies are 10-50 % larger, and bins
-  beyond the body window (broad shoulders, chest, thick arms) counted as loose cloth and stayed male-sized. Now
-  `bodyfit4.CMAX = 1.5` for them plus 3 more measure/plan/apply passes (`male_passes`; hands and torso smoothing only
-  on the first). Torso deviation 0.04-0.13 -> 0.005-0.023, like the girls' outfits. Check `fit4_dev_after` per type.
-- Thumbs: men's rigs carry the thumb on `DMZ L/R 01-03` (no `Finger0`), rebuilt rigs on a nameless `+GIMI0` chain
-  (Varka's hangs under the ring finger). As non-core bones it followed the hand rigidly at the man's angle. `conform`
-  aliases it to Barbara's `Finger0/01/02` (log `thumb_alias`), `bodyfit3.THUMB_ALIAS` gives it thumb factors.
-- Palm roll: shortest-arc segment rotation kept the donor's palm angle; `palm=True` matches forearm, hand and finger
-  bones by segment + palm normal (from the knuckles). Judge hands in close renders (`render_hand.py`), not turnarounds.
+(Men's and boys' fit passes, thumb aliasing, palm roll, palm-group merge and fingertip length: removed with the
+men's outfits on 2026-12-03.)
+
+**Rebuilt rigs' limb skin on the wrong bones** (user: "how can you say this monstrosity is fixed" - Varka's bare arm broke at
+the elbow): his upper arm was weighted to two `+GIMI0 LClavicle` bones, which followed the clavicle in the refit while
+the forearm followed Barbara's -> `limb_follow`: a `+GIMI` bone whose vertices mostly (> 70 %) wrap a limb segment
+(upper arm, forearm, thigh, calf: within 8 cm of the segment line) follows that segment, its children too (sleeve hem),
+and the rig parents it there (posing the arm moves it). Find such cases with `dbg_armq.py` (radius ratio along the arm:
+0.3 at Varka's elbow = mesh off Barbara's arm axis) and `dbg_armgroups.py`. Look at the whole arm, not only the hand.
+**Head accessory scale** `k` = her face box / the donor's: the clamp 0.8-1.25 held every kid outfit at 0.8 (true 0.72,
+hats ~11 % too big) and men at 1.25 -> 0.65-1.45. Klee's cap (not seated: it hangs off the back) still looked too big to
+the user ("hat still toooooo big") -> `HAT_POSE` scale 0.85. Measure hat sizes from the mesh: `render_head.py`
+frames to the content and hides size changes.
+**Small floating pieces**: under 100 vertices and more than 8 mm off her head = remnant of the donor's own hair (Kachina's
+ponytail holder came within the 2 cm floater limit once her crown was scaled right).
 **Published .blend files remember the machine**: packed images keep their source path, appended data keeps a
 library reference to its source file (stage files, the shader file), file browsers keep their folder: user name and
 folders were in every release file until 2026-12-03. `run_scrub.py` (`patch_private.py` on the decompressed file:
@@ -403,3 +428,6 @@ that came through back toward the body. Only hidden points, only as far as the f
   skirt, Venti's lining through his cape, Aino's arm in floating pieces -> fixed (above), all 147 rebuilt again.
 - **2026-12-03 (later)**: user: all files browsable on GitHub like GI-Assets, and the .blend files independent -> private paths
   scrubbed from all .blend files, every file pushed to the repository, README links each one, zips re-uploaded.
+- **2026-12-03 (night)**: user: Barbara's hands still bent (Varka), keep her pose on every outfit; Klee's hat too big ->
+  hand pose checked on all 147 (only Varka off: mislabelled palm, extra fingertip bones), head accessory clamp, small
+  floating pieces, Klee's cap 0.85. Full rebuild.

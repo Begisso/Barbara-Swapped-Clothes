@@ -1,16 +1,16 @@
 # Barbara Swapped Clothes
 
-Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **145 other characters**, plus her own two
-outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up.
+Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **97 other characters**, plus her own two
+outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up. The outfits are those of the
+female characters: girls, tall women and kids.
 
-- Tall, male, boy and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
+- Tall-woman and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
   reshaped to Barbara's own body surface, measured on her Summertime model: bust, stomach, waist, hips, legs, arms and
   hands match hers, so all Barbaras share the same body. Clothing keeps its distance from the body; capes, skirt hems,
   wide trousers and big sleeves are left loose.
 - Every `.blend` is **self-contained**: all textures are packed, nothing points to files outside it, and each character's collection holds everything it needs (rig, meshes,
   head and light-direction helpers). Open it, or **File → Append → `NNN Name.blend` → Collection → `NNN Name`** into your own scene.
-- Exposed skin uses Barbara's own skin colour and skin shading on every outfit. Men's and boys' outfits also get a
-  smooth torso (no painted or sculpted muscles).
+- Exposed skin uses Barbara's own skin colour and skin shading on every outfit.
 - **Head accessories come along**: hats, hoods, headdresses, hair ornaments and glasses are fitted to Barbara's head. Hair
   goes under closed hoods, hats paint their shadow into her hair. What belongs to the other character's body stays off:
   hair, animal ears, horns, tails, eyes; so do masks that would hide her face.
@@ -22,7 +22,7 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
 
 Every file is in this repository, laid out as below: browse [Barbara Swaps](Barbara%20Swaps), open a file and use
 **Download raw file** to get just that one, or take everything with `git clone` / **Code → Download ZIP**.
-The same files come as three zips on the [Releases page](../../releases/tag/v1.0): `Barbara-Swapped-Clothes-Part1-of-3.zip` `Barbara-Swapped-Clothes-Part2-of-3.zip` `Barbara-Swapped-Clothes-Part3-of-3.zip`
+The same files come as zips on the [Releases page](../../releases/tag/v1.0): `Barbara-Swapped-Clothes-Part1-of-2.zip` `Barbara-Swapped-Clothes-Part2-of-2.zip`
 (extract **all parts into the same folder**).
 
 
@@ -44,37 +44,37 @@ The same files come as three zips on the [Releases page](../../releases/tag/v1.0
 
 ![Barbara (Summertime)](Barbara%20Swaps/002%20Barbara%20%28Summertime%29.png)
 
-**091 — Noelle** ([.blend](Barbara%20Swaps/091%20Noelle.blend))
+**064 — Noelle** ([.blend](Barbara%20Swaps/064%20Noelle.blend))
 
-![Noelle](Barbara%20Swaps/091%20Noelle.png)
+![Noelle](Barbara%20Swaps/064%20Noelle.png)
 
-**094 — Raiden Shogun** ([.blend](Barbara%20Swaps/094%20Raiden%20Shogun.blend))
+**066 — Raiden Shogun** ([.blend](Barbara%20Swaps/066%20Raiden%20Shogun.blend))
 
-![Raiden Shogun](Barbara%20Swaps/094%20Raiden%20Shogun.png)
+![Raiden Shogun](Barbara%20Swaps/066%20Raiden%20Shogun.png)
 
-**128 — Zhongli** ([.blend](Barbara%20Swaps/128%20Zhongli.blend))
+**033 — Jean** ([.blend](Barbara%20Swaps/033%20Jean.blend))
 
-![Zhongli](Barbara%20Swaps/128%20Zhongli.png)
+![Jean](Barbara%20Swaps/033%20Jean.png)
 
-**067 — Klee** ([.blend](Barbara%20Swaps/067%20Klee.blend))
+**043 — Klee** ([.blend](Barbara%20Swaps/043%20Klee.blend))
 
-![Klee](Barbara%20Swaps/067%20Klee.png)
+![Klee](Barbara%20Swaps/043%20Klee.png)
 
-**045 — Hu Tao** ([.blend](Barbara%20Swaps/045%20Hu%20Tao.blend))
+**029 — Hu Tao** ([.blend](Barbara%20Swaps/029%20Hu%20Tao.blend))
 
-![Hu Tao](Barbara%20Swaps/045%20Hu%20Tao.png)
+![Hu Tao](Barbara%20Swaps/029%20Hu%20Tao.png)
 
-**039 — Furina** ([.blend](Barbara%20Swaps/039%20Furina.blend))
+**025 — Furina** ([.blend](Barbara%20Swaps/025%20Furina.blend))
 
-![Furina](Barbara%20Swaps/039%20Furina.png)
+![Furina](Barbara%20Swaps/025%20Furina.png)
 
-**112 — Venti** ([.blend](Barbara%20Swaps/112%20Venti.blend))
+**027 — Ganyu** ([.blend](Barbara%20Swaps/027%20Ganyu.blend))
 
-![Venti](Barbara%20Swaps/112%20Venti.png)
+![Ganyu](Barbara%20Swaps/027%20Ganyu.png)
 
-**084 — Nahida** ([.blend](Barbara%20Swaps/084%20Nahida.blend))
+**058 — Nahida** ([.blend](Barbara%20Swaps/058%20Nahida.blend))
 
-![Nahida](Barbara%20Swaps/084%20Nahida.png)
+![Nahida](Barbara%20Swaps/058%20Nahida.png)
 
 ## All outfits
 
@@ -82,151 +82,103 @@ The same files come as three zips on the [Releases page](../../releases/tag/v1.0
 |---|---|---|---|
 | 001 | Barbara (Default) | [.blend](Barbara%20Swaps/001%20Barbara%20%28Default%29.blend) · [turnaround](Barbara%20Swaps/001%20Barbara%20%28Default%29.png) | Barbara's own outfit |
 | 002 | Barbara (Summertime) | [.blend](Barbara%20Swaps/002%20Barbara%20%28Summertime%29.blend) · [turnaround](Barbara%20Swaps/002%20Barbara%20%28Summertime%29.png) | Barbara's own outfit |
-| 003 | Aether | [.blend](Barbara%20Swaps/003%20Aether.blend) · [turnaround](Barbara%20Swaps/003%20Aether.png) | boy → refit + body fit |
-| 004 | Albedo | [.blend](Barbara%20Swaps/004%20Albedo.blend) · [turnaround](Barbara%20Swaps/004%20Albedo.png) | boy → refit + body fit |
-| 005 | Alhatham | [.blend](Barbara%20Swaps/005%20Alhatham.blend) · [turnaround](Barbara%20Swaps/005%20Alhatham.png) | tall man → refit + body fit |
-| 006 | Aloy | [.blend](Barbara%20Swaps/006%20Aloy.blend) · [turnaround](Barbara%20Swaps/006%20Aloy.png) | same body type as Barbara (exact skeleton) → body fit |
-| 007 | Amber (Alternate) | [.blend](Barbara%20Swaps/007%20Amber%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/007%20Amber%20%28Alternate%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 008 | Amber (Censored) | [.blend](Barbara%20Swaps/008%20Amber%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/008%20Amber%20%28Censored%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 009 | Amber | [.blend](Barbara%20Swaps/009%20Amber.blend) · [turnaround](Barbara%20Swaps/009%20Amber.png) | same body type as Barbara (exact skeleton) → body fit |
-| 010 | Arataki Itto | [.blend](Barbara%20Swaps/010%20Arataki%20Itto.blend) · [turnaround](Barbara%20Swaps/010%20Arataki%20Itto.png) | tall man → refit + body fit |
-| 011 | Arlecchino | [.blend](Barbara%20Swaps/011%20Arlecchino.blend) · [turnaround](Barbara%20Swaps/011%20Arlecchino.png) | tall woman → refit + body fit |
-| 012 | Baizhu | [.blend](Barbara%20Swaps/012%20Baizhu.blend) · [turnaround](Barbara%20Swaps/012%20Baizhu.png) | tall man → refit + body fit |
-| 013 | Baizhu2 | [.blend](Barbara%20Swaps/013%20Baizhu2.blend) · [turnaround](Barbara%20Swaps/013%20Baizhu2.png) | tall man → refit + body fit |
-| 014 | Beidou | [.blend](Barbara%20Swaps/014%20Beidou.blend) · [turnaround](Barbara%20Swaps/014%20Beidou.png) | tall woman → refit + body fit |
-| 015 | Bennett | [.blend](Barbara%20Swaps/015%20Bennett.blend) · [turnaround](Barbara%20Swaps/015%20Bennett.png) | boy → refit + body fit |
-| 016 | Candace | [.blend](Barbara%20Swaps/016%20Candace.blend) · [turnaround](Barbara%20Swaps/016%20Candace.png) | tall woman → refit + body fit |
-| 017 | Charlotte | [.blend](Barbara%20Swaps/017%20Charlotte.blend) · [turnaround](Barbara%20Swaps/017%20Charlotte.png) | same body type as Barbara (exact skeleton) → body fit |
-| 018 | Chasca | [.blend](Barbara%20Swaps/018%20Chasca.blend) · [turnaround](Barbara%20Swaps/018%20Chasca.png) | tall woman → refit + body fit |
-| 019 | Chevreuse | [.blend](Barbara%20Swaps/019%20Chevreuse.blend) · [turnaround](Barbara%20Swaps/019%20Chevreuse.png) | same body type as Barbara (exact skeleton) → body fit |
-| 020 | Childe | [.blend](Barbara%20Swaps/020%20Childe.blend) · [turnaround](Barbara%20Swaps/020%20Childe.png) | tall man → refit + body fit |
-| 021 | Chiori | [.blend](Barbara%20Swaps/021%20Chiori.blend) · [turnaround](Barbara%20Swaps/021%20Chiori.png) | same body type as Barbara (exact skeleton) → body fit |
-| 022 | Chongyun | [.blend](Barbara%20Swaps/022%20Chongyun.blend) · [turnaround](Barbara%20Swaps/022%20Chongyun.png) | boy → refit + body fit |
-| 023 | Citlali | [.blend](Barbara%20Swaps/023%20Citlali.blend) · [turnaround](Barbara%20Swaps/023%20Citlali.png) | same body type, own skeleton → refit + body fit |
-| 024 | Clorinde | [.blend](Barbara%20Swaps/024%20Clorinde.blend) · [turnaround](Barbara%20Swaps/024%20Clorinde.png) | tall woman → refit + body fit |
-| 025 | Collei | [.blend](Barbara%20Swaps/025%20Collei.blend) · [turnaround](Barbara%20Swaps/025%20Collei.png) | same body type as Barbara (exact skeleton) → body fit |
-| 026 | Cyno | [.blend](Barbara%20Swaps/026%20Cyno.blend) · [turnaround](Barbara%20Swaps/026%20Cyno.png) | boy → refit + body fit |
-| 027 | Dainsleif | [.blend](Barbara%20Swaps/027%20Dainsleif.blend) · [turnaround](Barbara%20Swaps/027%20Dainsleif.png) | tall man → refit + body fit |
-| 028 | Dehya | [.blend](Barbara%20Swaps/028%20Dehya.blend) · [turnaround](Barbara%20Swaps/028%20Dehya.png) | tall woman → refit + body fit |
-| 029 | Diluc | [.blend](Barbara%20Swaps/029%20Diluc.blend) · [turnaround](Barbara%20Swaps/029%20Diluc.png) | tall man → refit + body fit |
-| 030 | Diluc (Flamme) | [.blend](Barbara%20Swaps/030%20Diluc%20%28Flamme%29.blend) · [turnaround](Barbara%20Swaps/030%20Diluc%20%28Flamme%29.png) | tall man → refit + body fit |
-| 031 | Diona | [.blend](Barbara%20Swaps/031%20Diona.blend) · [turnaround](Barbara%20Swaps/031%20Diona.png) | kid → refit + body fit |
-| 032 | Dori | [.blend](Barbara%20Swaps/032%20Dori.blend) · [turnaround](Barbara%20Swaps/032%20Dori.png) | kid → refit + body fit |
-| 033 | Emilie | [.blend](Barbara%20Swaps/033%20Emilie.blend) · [turnaround](Barbara%20Swaps/033%20Emilie.png) | same body type as Barbara (exact skeleton) → body fit |
-| 034 | Eula | [.blend](Barbara%20Swaps/034%20Eula.blend) · [turnaround](Barbara%20Swaps/034%20Eula.png) | tall woman → refit + body fit |
-| 035 | Faruzan | [.blend](Barbara%20Swaps/035%20Faruzan.blend) · [turnaround](Barbara%20Swaps/035%20Faruzan.png) | same body type as Barbara (exact skeleton) → body fit |
-| 036 | Fischl | [.blend](Barbara%20Swaps/036%20Fischl.blend) · [turnaround](Barbara%20Swaps/036%20Fischl.png) | same body type as Barbara (exact skeleton) → body fit |
-| 037 | Fischl (Highness) | [.blend](Barbara%20Swaps/037%20Fischl%20%28Highness%29.blend) · [turnaround](Barbara%20Swaps/037%20Fischl%20%28Highness%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 038 | Freminet | [.blend](Barbara%20Swaps/038%20Freminet.blend) · [turnaround](Barbara%20Swaps/038%20Freminet.png) | boy → refit + body fit |
-| 039 | Furina | [.blend](Barbara%20Swaps/039%20Furina.blend) · [turnaround](Barbara%20Swaps/039%20Furina.png) | same body type as Barbara (exact skeleton) → body fit |
-| 040 | Furina (Funingna) | [.blend](Barbara%20Swaps/040%20Furina%20%28Funingna%29.blend) · [turnaround](Barbara%20Swaps/040%20Furina%20%28Funingna%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 041 | Gaming | [.blend](Barbara%20Swaps/041%20Gaming.blend) · [turnaround](Barbara%20Swaps/041%20Gaming.png) | boy → refit + body fit |
-| 042 | Ganyu | [.blend](Barbara%20Swaps/042%20Ganyu.blend) · [turnaround](Barbara%20Swaps/042%20Ganyu.png) | same body type as Barbara (exact skeleton) → body fit |
-| 043 | Ganyu (Yu) | [.blend](Barbara%20Swaps/043%20Ganyu%20%28Yu%29.blend) · [turnaround](Barbara%20Swaps/043%20Ganyu%20%28Yu%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 044 | Gorou | [.blend](Barbara%20Swaps/044%20Gorou.blend) · [turnaround](Barbara%20Swaps/044%20Gorou.png) | boy → refit + body fit |
-| 045 | Hu Tao | [.blend](Barbara%20Swaps/045%20Hu%20Tao.blend) · [turnaround](Barbara%20Swaps/045%20Hu%20Tao.png) | same body type as Barbara (exact skeleton) → body fit |
-| 046 | Iansan | [.blend](Barbara%20Swaps/046%20Iansan.blend) · [turnaround](Barbara%20Swaps/046%20Iansan.png) | kid → refit + body fit |
-| 047 | IlCapitano | [.blend](Barbara%20Swaps/047%20IlCapitano.blend) · [turnaround](Barbara%20Swaps/047%20IlCapitano.png) | tall man → refit + body fit |
-| 048 | IlDotorre | [.blend](Barbara%20Swaps/048%20IlDotorre.blend) · [turnaround](Barbara%20Swaps/048%20IlDotorre.png) | tall man → refit + body fit |
-| 049 | Jean (Alternate) | [.blend](Barbara%20Swaps/049%20Jean%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/049%20Jean%20%28Alternate%29.png) | tall woman → refit + body fit |
-| 050 | Jean (Censored) | [.blend](Barbara%20Swaps/050%20Jean%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/050%20Jean%20%28Censored%29.png) | tall woman → refit + body fit |
-| 051 | Jean | [.blend](Barbara%20Swaps/051%20Jean.blend) · [turnaround](Barbara%20Swaps/051%20Jean.png) | tall woman → refit + body fit |
-| 052 | Jean (Summer) | [.blend](Barbara%20Swaps/052%20Jean%20%28Summer%29.blend) · [turnaround](Barbara%20Swaps/052%20Jean%20%28Summer%29.png) | tall woman → refit + body fit |
-| 053 | Kachina | [.blend](Barbara%20Swaps/053%20Kachina.blend) · [turnaround](Barbara%20Swaps/053%20Kachina.png) | kid → refit + body fit |
-| 054 | Kaedehara Kazuha | [.blend](Barbara%20Swaps/054%20Kaedehara%20Kazuha.blend) · [turnaround](Barbara%20Swaps/054%20Kaedehara%20Kazuha.png) | boy → refit + body fit |
-| 055 | Kaeya (Alternate) | [.blend](Barbara%20Swaps/055%20Kaeya%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/055%20Kaeya%20%28Alternate%29.png) | tall man → refit + body fit |
-| 056 | Kaeya | [.blend](Barbara%20Swaps/056%20Kaeya.blend) · [turnaround](Barbara%20Swaps/056%20Kaeya.png) | tall man → refit + body fit |
-| 057 | Kamisato Ayaka | [.blend](Barbara%20Swaps/057%20Kamisato%20Ayaka.blend) · [turnaround](Barbara%20Swaps/057%20Kamisato%20Ayaka.png) | same body type as Barbara (exact skeleton) → body fit |
-| 058 | Kamisato Ayaka (Fruhling) | [.blend](Barbara%20Swaps/058%20Kamisato%20Ayaka%20%28Fruhling%29.blend) · [turnaround](Barbara%20Swaps/058%20Kamisato%20Ayaka%20%28Fruhling%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 059 | Kamisato Ayato | [.blend](Barbara%20Swaps/059%20Kamisato%20Ayato.blend) · [turnaround](Barbara%20Swaps/059%20Kamisato%20Ayato.png) | tall man → refit + body fit |
-| 060 | Kaveh | [.blend](Barbara%20Swaps/060%20Kaveh.blend) · [turnaround](Barbara%20Swaps/060%20Kaveh.png) | tall man → refit + body fit |
-| 061 | Keqing | [.blend](Barbara%20Swaps/061%20Keqing.blend) · [turnaround](Barbara%20Swaps/061%20Keqing.png) | same body type as Barbara (exact skeleton) → body fit |
-| 062 | Keqing (Feather) | [.blend](Barbara%20Swaps/062%20Keqing%20%28Feather%29.blend) · [turnaround](Barbara%20Swaps/062%20Keqing%20%28Feather%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 063 | Kinich | [.blend](Barbara%20Swaps/063%20Kinich.blend) · [turnaround](Barbara%20Swaps/063%20Kinich.png) | boy → refit + body fit |
-| 064 | Kirara | [.blend](Barbara%20Swaps/064%20Kirara.blend) · [turnaround](Barbara%20Swaps/064%20Kirara.png) | same body type as Barbara (exact skeleton) → body fit |
-| 065 | Kirara (Errantry) | [.blend](Barbara%20Swaps/065%20Kirara%20%28Errantry%29.blend) · [turnaround](Barbara%20Swaps/065%20Kirara%20%28Errantry%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 066 | Klee (Alternate) | [.blend](Barbara%20Swaps/066%20Klee%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/066%20Klee%20%28Alternate%29.png) | kid → refit + body fit |
-| 067 | Klee | [.blend](Barbara%20Swaps/067%20Klee.blend) · [turnaround](Barbara%20Swaps/067%20Klee.png) | kid → refit + body fit |
-| 068 | Kujou Sara | [.blend](Barbara%20Swaps/068%20Kujou%20Sara.blend) · [turnaround](Barbara%20Swaps/068%20Kujou%20Sara.png) | tall woman → refit + body fit |
-| 069 | Kuki Shinobu | [.blend](Barbara%20Swaps/069%20Kuki%20Shinobu.blend) · [turnaround](Barbara%20Swaps/069%20Kuki%20Shinobu.png) | same body type as Barbara (exact skeleton) → body fit |
-| 070 | Lan Yan | [.blend](Barbara%20Swaps/070%20Lan%20Yan.blend) · [turnaround](Barbara%20Swaps/070%20Lan%20Yan.png) | same body type, own skeleton → refit + body fit |
-| 071 | Layla | [.blend](Barbara%20Swaps/071%20Layla.blend) · [turnaround](Barbara%20Swaps/071%20Layla.png) | same body type as Barbara (exact skeleton) → body fit |
-| 072 | Linette | [.blend](Barbara%20Swaps/072%20Linette.blend) · [turnaround](Barbara%20Swaps/072%20Linette.png) | same body type as Barbara (exact skeleton) → body fit |
-| 073 | Lisa | [.blend](Barbara%20Swaps/073%20Lisa.blend) · [turnaround](Barbara%20Swaps/073%20Lisa.png) | tall woman → refit + body fit |
-| 074 | Lisa (Studentin) | [.blend](Barbara%20Swaps/074%20Lisa%20%28Studentin%29.blend) · [turnaround](Barbara%20Swaps/074%20Lisa%20%28Studentin%29.png) | tall woman → refit + body fit |
-| 075 | Lumine | [.blend](Barbara%20Swaps/075%20Lumine.blend) · [turnaround](Barbara%20Swaps/075%20Lumine.png) | same body type as Barbara (exact skeleton) → body fit |
-| 076 | Lyney | [.blend](Barbara%20Swaps/076%20Lyney.blend) · [turnaround](Barbara%20Swaps/076%20Lyney.png) | boy → refit + body fit |
-| 077 | Mavuika | [.blend](Barbara%20Swaps/077%20Mavuika.blend) · [turnaround](Barbara%20Swaps/077%20Mavuika.png) | tall woman → refit + body fit |
-| 078 | Mika | [.blend](Barbara%20Swaps/078%20Mika.blend) · [turnaround](Barbara%20Swaps/078%20Mika.png) | boy → refit + body fit |
-| 079 | Mona (Alternate) | [.blend](Barbara%20Swaps/079%20Mona%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/079%20Mona%20%28Alternate%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 080 | Mona (Censored) | [.blend](Barbara%20Swaps/080%20Mona%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/080%20Mona%20%28Censored%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 081 | Mona | [.blend](Barbara%20Swaps/081%20Mona.blend) · [turnaround](Barbara%20Swaps/081%20Mona.png) | same body type as Barbara (exact skeleton) → body fit |
-| 082 | Mualani | [.blend](Barbara%20Swaps/082%20Mualani.blend) · [turnaround](Barbara%20Swaps/082%20Mualani.png) | same body type, own skeleton → refit + body fit |
-| 083 | Naganohara Yoimiya | [.blend](Barbara%20Swaps/083%20Naganohara%20Yoimiya.blend) · [turnaround](Barbara%20Swaps/083%20Naganohara%20Yoimiya.png) | same body type as Barbara (exact skeleton) → body fit |
-| 084 | Nahida | [.blend](Barbara%20Swaps/084%20Nahida.blend) · [turnaround](Barbara%20Swaps/084%20Nahida.png) | kid → refit + body fit |
-| 085 | Navia | [.blend](Barbara%20Swaps/085%20Navia.blend) · [turnaround](Barbara%20Swaps/085%20Navia.png) | tall woman → refit + body fit |
-| 086 | Neuvillette | [.blend](Barbara%20Swaps/086%20Neuvillette.blend) · [turnaround](Barbara%20Swaps/086%20Neuvillette.png) | tall man → refit + body fit |
-| 087 | Nilou | [.blend](Barbara%20Swaps/087%20Nilou.blend) · [turnaround](Barbara%20Swaps/087%20Nilou.png) | same body type as Barbara (exact skeleton) → body fit |
-| 088 | Nilou (Fairy) | [.blend](Barbara%20Swaps/088%20Nilou%20%28Fairy%29.blend) · [turnaround](Barbara%20Swaps/088%20Nilou%20%28Fairy%29.png) | same body type as Barbara (exact skeleton) → body fit |
-| 089 | Ningguang | [.blend](Barbara%20Swaps/089%20Ningguang.blend) · [turnaround](Barbara%20Swaps/089%20Ningguang.png) | tall woman → refit + body fit |
-| 090 | Ningguang (Floral) | [.blend](Barbara%20Swaps/090%20Ningguang%20%28Floral%29.blend) · [turnaround](Barbara%20Swaps/090%20Ningguang%20%28Floral%29.png) | tall woman → refit + body fit |
-| 091 | Noelle | [.blend](Barbara%20Swaps/091%20Noelle.blend) · [turnaround](Barbara%20Swaps/091%20Noelle.png) | same body type as Barbara (exact skeleton) → body fit |
-| 092 | Ororon | [.blend](Barbara%20Swaps/092%20Ororon.blend) · [turnaround](Barbara%20Swaps/092%20Ororon.png) | tall man → refit + body fit |
-| 093 | Qiqi | [.blend](Barbara%20Swaps/093%20Qiqi.blend) · [turnaround](Barbara%20Swaps/093%20Qiqi.png) | kid → refit + body fit |
-| 094 | Raiden Shogun | [.blend](Barbara%20Swaps/094%20Raiden%20Shogun.blend) · [turnaround](Barbara%20Swaps/094%20Raiden%20Shogun.png) | tall woman → refit + body fit |
-| 095 | Razor | [.blend](Barbara%20Swaps/095%20Razor.blend) · [turnaround](Barbara%20Swaps/095%20Razor.png) | boy → refit + body fit |
-| 096 | Rosaria (Alternate) | [.blend](Barbara%20Swaps/096%20Rosaria%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/096%20Rosaria%20%28Alternate%29.png) | tall woman → refit + body fit |
-| 097 | Rosaria (Censored) | [.blend](Barbara%20Swaps/097%20Rosaria%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/097%20Rosaria%20%28Censored%29.png) | tall woman → refit + body fit |
-| 098 | Rosaria | [.blend](Barbara%20Swaps/098%20Rosaria.blend) · [turnaround](Barbara%20Swaps/098%20Rosaria.png) | tall woman → refit + body fit |
-| 099 | Sangonomiya Kokomi | [.blend](Barbara%20Swaps/099%20Sangonomiya%20Kokomi.blend) · [turnaround](Barbara%20Swaps/099%20Sangonomiya%20Kokomi.png) | same body type as Barbara (exact skeleton) → body fit |
-| 100 | Sayu | [.blend](Barbara%20Swaps/100%20Sayu.blend) · [turnaround](Barbara%20Swaps/100%20Sayu.png) | kid → refit + body fit |
-| 101 | Scaramouche | [.blend](Barbara%20Swaps/101%20Scaramouche.blend) · [turnaround](Barbara%20Swaps/101%20Scaramouche.png) | boy → refit + body fit |
-| 102 | Sethos | [.blend](Barbara%20Swaps/102%20Sethos.blend) · [turnaround](Barbara%20Swaps/102%20Sethos.png) | boy → refit + body fit |
-| 103 | Shenhe (Dai) | [.blend](Barbara%20Swaps/103%20Shenhe%20%28Dai%29.blend) · [turnaround](Barbara%20Swaps/103%20Shenhe%20%28Dai%29.png) | tall woman → refit + body fit |
-| 104 | Shenhe | [.blend](Barbara%20Swaps/104%20Shenhe.blend) · [turnaround](Barbara%20Swaps/104%20Shenhe.png) | tall woman → refit + body fit |
-| 105 | Shikanoin Heizou | [.blend](Barbara%20Swaps/105%20Shikanoin%20Heizou.blend) · [turnaround](Barbara%20Swaps/105%20Shikanoin%20Heizou.png) | boy → refit + body fit |
-| 106 | Sigewinne | [.blend](Barbara%20Swaps/106%20Sigewinne.blend) · [turnaround](Barbara%20Swaps/106%20Sigewinne.png) | kid → refit + body fit |
-| 107 | Skirk | [.blend](Barbara%20Swaps/107%20Skirk.blend) · [turnaround](Barbara%20Swaps/107%20Skirk.png) | same body type as Barbara (exact skeleton) → body fit |
-| 108 | Sucrose | [.blend](Barbara%20Swaps/108%20Sucrose.blend) · [turnaround](Barbara%20Swaps/108%20Sucrose.png) | same body type as Barbara (exact skeleton) → body fit |
-| 109 | Thoma | [.blend](Barbara%20Swaps/109%20Thoma.blend) · [turnaround](Barbara%20Swaps/109%20Thoma.png) | tall man → refit + body fit |
-| 110 | Tighnari | [.blend](Barbara%20Swaps/110%20Tighnari.blend) · [turnaround](Barbara%20Swaps/110%20Tighnari.png) | boy → refit + body fit |
-| 111 | Varesa | [.blend](Barbara%20Swaps/111%20Varesa.blend) · [turnaround](Barbara%20Swaps/111%20Varesa.png) | same body type, own skeleton → refit + body fit |
-| 112 | Venti | [.blend](Barbara%20Swaps/112%20Venti.blend) · [turnaround](Barbara%20Swaps/112%20Venti.png) | boy → refit + body fit |
-| 113 | Wanderer | [.blend](Barbara%20Swaps/113%20Wanderer.blend) · [turnaround](Barbara%20Swaps/113%20Wanderer.png) | boy → refit + body fit |
-| 114 | Wriothesley | [.blend](Barbara%20Swaps/114%20Wriothesley.blend) · [turnaround](Barbara%20Swaps/114%20Wriothesley.png) | tall man → refit + body fit |
-| 115 | Xiangling | [.blend](Barbara%20Swaps/115%20Xiangling.blend) · [turnaround](Barbara%20Swaps/115%20Xiangling.png) | same body type as Barbara (exact skeleton) → body fit |
-| 116 | Xianyun | [.blend](Barbara%20Swaps/116%20Xianyun.blend) · [turnaround](Barbara%20Swaps/116%20Xianyun.png) | tall woman → refit + body fit |
-| 117 | Xiao | [.blend](Barbara%20Swaps/117%20Xiao.blend) · [turnaround](Barbara%20Swaps/117%20Xiao.png) | boy → refit + body fit |
-| 118 | Xilonen | [.blend](Barbara%20Swaps/118%20Xilonen.blend) · [turnaround](Barbara%20Swaps/118%20Xilonen.png) | tall woman → refit + body fit |
-| 119 | Xingqiu (Bamboo) | [.blend](Barbara%20Swaps/119%20Xingqiu%20%28Bamboo%29.blend) · [turnaround](Barbara%20Swaps/119%20Xingqiu%20%28Bamboo%29.png) | boy → refit + body fit |
-| 120 | Xingqiu | [.blend](Barbara%20Swaps/120%20Xingqiu.blend) · [turnaround](Barbara%20Swaps/120%20Xingqiu.png) | boy → refit + body fit |
-| 121 | Xinyan | [.blend](Barbara%20Swaps/121%20Xinyan.blend) · [turnaround](Barbara%20Swaps/121%20Xinyan.png) | same body type as Barbara (exact skeleton) → body fit |
-| 122 | Yae Miko | [.blend](Barbara%20Swaps/122%20Yae%20Miko.blend) · [turnaround](Barbara%20Swaps/122%20Yae%20Miko.png) | tall woman → refit + body fit |
-| 123 | Yanfei | [.blend](Barbara%20Swaps/123%20Yanfei.blend) · [turnaround](Barbara%20Swaps/123%20Yanfei.png) | same body type as Barbara (exact skeleton) → body fit |
-| 124 | YaoYao | [.blend](Barbara%20Swaps/124%20YaoYao.blend) · [turnaround](Barbara%20Swaps/124%20YaoYao.png) | kid → refit + body fit |
-| 125 | Yelan | [.blend](Barbara%20Swaps/125%20Yelan.blend) · [turnaround](Barbara%20Swaps/125%20Yelan.png) | tall woman → refit + body fit |
-| 126 | Yumemizuki Mizuki | [.blend](Barbara%20Swaps/126%20Yumemizuki%20Mizuki.blend) · [turnaround](Barbara%20Swaps/126%20Yumemizuki%20Mizuki.png) | same body type, own skeleton → refit + body fit |
-| 127 | Yun Jin | [.blend](Barbara%20Swaps/127%20Yun%20Jin.blend) · [turnaround](Barbara%20Swaps/127%20Yun%20Jin.png) | same body type as Barbara (exact skeleton) → body fit |
-| 128 | Zhongli | [.blend](Barbara%20Swaps/128%20Zhongli.blend) · [turnaround](Barbara%20Swaps/128%20Zhongli.png) | tall man → refit + body fit |
-| 129 | Aino | [.blend](Barbara%20Swaps/129%20Aino.blend) · [turnaround](Barbara%20Swaps/129%20Aino.png) | kid → refit + body fit (GIMI dump, rebuilt rig) |
-| 130 | Columbina | [.blend](Barbara%20Swaps/130%20Columbina.blend) · [turnaround](Barbara%20Swaps/130%20Columbina.png) | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
-| 131 | Dahlia | [.blend](Barbara%20Swaps/131%20Dahlia.blend) · [turnaround](Barbara%20Swaps/131%20Dahlia.png) | boy → refit + body fit (GIMI dump, rebuilt rig) |
-| 132 | Durin | [.blend](Barbara%20Swaps/132%20Durin.blend) · [turnaround](Barbara%20Swaps/132%20Durin.png) | boy → refit + body fit (GIMI dump, rebuilt rig) |
-| 133 | Escoffier | [.blend](Barbara%20Swaps/133%20Escoffier.blend) · [turnaround](Barbara%20Swaps/133%20Escoffier.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
-| 134 | Flins | [.blend](Barbara%20Swaps/134%20Flins.blend) · [turnaround](Barbara%20Swaps/134%20Flins.png) | tall man → refit + body fit (GIMI dump, rebuilt rig) |
-| 135 | Ifa | [.blend](Barbara%20Swaps/135%20Ifa.blend) · [turnaround](Barbara%20Swaps/135%20Ifa.png) | tall man → refit + body fit (GIMI dump, rebuilt rig) |
-| 136 | Illuga | [.blend](Barbara%20Swaps/136%20Illuga.blend) · [turnaround](Barbara%20Swaps/136%20Illuga.png) | boy → refit + body fit (GIMI dump, rebuilt rig) |
-| 137 | Ineffa | [.blend](Barbara%20Swaps/137%20Ineffa.blend) · [turnaround](Barbara%20Swaps/137%20Ineffa.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
-| 138 | Jahoda | [.blend](Barbara%20Swaps/138%20Jahoda.blend) · [turnaround](Barbara%20Swaps/138%20Jahoda.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
-| 139 | Lauma | [.blend](Barbara%20Swaps/139%20Lauma.blend) · [turnaround](Barbara%20Swaps/139%20Lauma.png) | tall woman → refit + body fit |
-| 140 | Linnea | [.blend](Barbara%20Swaps/140%20Linnea.blend) · [turnaround](Barbara%20Swaps/140%20Linnea.png) | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
-| 141 | Lohen | [.blend](Barbara%20Swaps/141%20Lohen.blend) · [turnaround](Barbara%20Swaps/141%20Lohen.png) | boy → refit + body fit (GIMI dump, rebuilt rig) |
-| 142 | Nefer | [.blend](Barbara%20Swaps/142%20Nefer.blend) · [turnaround](Barbara%20Swaps/142%20Nefer.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
-| 143 | Nicole | [.blend](Barbara%20Swaps/143%20Nicole.blend) · [turnaround](Barbara%20Swaps/143%20Nicole.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
-| 144 | Prune | [.blend](Barbara%20Swaps/144%20Prune.blend) · [turnaround](Barbara%20Swaps/144%20Prune.png) | kid → refit + body fit (GIMI dump, rebuilt rig) |
-| 145 | Sandrone | [.blend](Barbara%20Swaps/145%20Sandrone.blend) · [turnaround](Barbara%20Swaps/145%20Sandrone.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
-| 146 | Varka | [.blend](Barbara%20Swaps/146%20Varka.blend) · [turnaround](Barbara%20Swaps/146%20Varka.png) | tall man → refit + body fit (GIMI dump, rebuilt rig) |
-| 147 | Zibai | [.blend](Barbara%20Swaps/147%20Zibai.blend) · [turnaround](Barbara%20Swaps/147%20Zibai.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 003 | Aloy | [.blend](Barbara%20Swaps/003%20Aloy.blend) · [turnaround](Barbara%20Swaps/003%20Aloy.png) | same body type as Barbara (exact skeleton) → body fit |
+| 004 | Amber (Alternate) | [.blend](Barbara%20Swaps/004%20Amber%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/004%20Amber%20%28Alternate%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 005 | Amber (Censored) | [.blend](Barbara%20Swaps/005%20Amber%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/005%20Amber%20%28Censored%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 006 | Amber | [.blend](Barbara%20Swaps/006%20Amber.blend) · [turnaround](Barbara%20Swaps/006%20Amber.png) | same body type as Barbara (exact skeleton) → body fit |
+| 007 | Arlecchino | [.blend](Barbara%20Swaps/007%20Arlecchino.blend) · [turnaround](Barbara%20Swaps/007%20Arlecchino.png) | tall woman → refit + body fit |
+| 008 | Beidou | [.blend](Barbara%20Swaps/008%20Beidou.blend) · [turnaround](Barbara%20Swaps/008%20Beidou.png) | tall woman → refit + body fit |
+| 009 | Candace | [.blend](Barbara%20Swaps/009%20Candace.blend) · [turnaround](Barbara%20Swaps/009%20Candace.png) | tall woman → refit + body fit |
+| 010 | Charlotte | [.blend](Barbara%20Swaps/010%20Charlotte.blend) · [turnaround](Barbara%20Swaps/010%20Charlotte.png) | same body type as Barbara (exact skeleton) → body fit |
+| 011 | Chasca | [.blend](Barbara%20Swaps/011%20Chasca.blend) · [turnaround](Barbara%20Swaps/011%20Chasca.png) | tall woman → refit + body fit |
+| 012 | Chevreuse | [.blend](Barbara%20Swaps/012%20Chevreuse.blend) · [turnaround](Barbara%20Swaps/012%20Chevreuse.png) | same body type as Barbara (exact skeleton) → body fit |
+| 013 | Chiori | [.blend](Barbara%20Swaps/013%20Chiori.blend) · [turnaround](Barbara%20Swaps/013%20Chiori.png) | same body type as Barbara (exact skeleton) → body fit |
+| 014 | Citlali | [.blend](Barbara%20Swaps/014%20Citlali.blend) · [turnaround](Barbara%20Swaps/014%20Citlali.png) | same body type, own skeleton → refit + body fit |
+| 015 | Clorinde | [.blend](Barbara%20Swaps/015%20Clorinde.blend) · [turnaround](Barbara%20Swaps/015%20Clorinde.png) | tall woman → refit + body fit |
+| 016 | Collei | [.blend](Barbara%20Swaps/016%20Collei.blend) · [turnaround](Barbara%20Swaps/016%20Collei.png) | same body type as Barbara (exact skeleton) → body fit |
+| 017 | Dehya | [.blend](Barbara%20Swaps/017%20Dehya.blend) · [turnaround](Barbara%20Swaps/017%20Dehya.png) | tall woman → refit + body fit |
+| 018 | Diona | [.blend](Barbara%20Swaps/018%20Diona.blend) · [turnaround](Barbara%20Swaps/018%20Diona.png) | kid → refit + body fit |
+| 019 | Dori | [.blend](Barbara%20Swaps/019%20Dori.blend) · [turnaround](Barbara%20Swaps/019%20Dori.png) | kid → refit + body fit |
+| 020 | Emilie | [.blend](Barbara%20Swaps/020%20Emilie.blend) · [turnaround](Barbara%20Swaps/020%20Emilie.png) | same body type as Barbara (exact skeleton) → body fit |
+| 021 | Eula | [.blend](Barbara%20Swaps/021%20Eula.blend) · [turnaround](Barbara%20Swaps/021%20Eula.png) | tall woman → refit + body fit |
+| 022 | Faruzan | [.blend](Barbara%20Swaps/022%20Faruzan.blend) · [turnaround](Barbara%20Swaps/022%20Faruzan.png) | same body type as Barbara (exact skeleton) → body fit |
+| 023 | Fischl | [.blend](Barbara%20Swaps/023%20Fischl.blend) · [turnaround](Barbara%20Swaps/023%20Fischl.png) | same body type as Barbara (exact skeleton) → body fit |
+| 024 | Fischl (Highness) | [.blend](Barbara%20Swaps/024%20Fischl%20%28Highness%29.blend) · [turnaround](Barbara%20Swaps/024%20Fischl%20%28Highness%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 025 | Furina | [.blend](Barbara%20Swaps/025%20Furina.blend) · [turnaround](Barbara%20Swaps/025%20Furina.png) | same body type as Barbara (exact skeleton) → body fit |
+| 026 | Furina (Funingna) | [.blend](Barbara%20Swaps/026%20Furina%20%28Funingna%29.blend) · [turnaround](Barbara%20Swaps/026%20Furina%20%28Funingna%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 027 | Ganyu | [.blend](Barbara%20Swaps/027%20Ganyu.blend) · [turnaround](Barbara%20Swaps/027%20Ganyu.png) | same body type as Barbara (exact skeleton) → body fit |
+| 028 | Ganyu (Yu) | [.blend](Barbara%20Swaps/028%20Ganyu%20%28Yu%29.blend) · [turnaround](Barbara%20Swaps/028%20Ganyu%20%28Yu%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 029 | Hu Tao | [.blend](Barbara%20Swaps/029%20Hu%20Tao.blend) · [turnaround](Barbara%20Swaps/029%20Hu%20Tao.png) | same body type as Barbara (exact skeleton) → body fit |
+| 030 | Iansan | [.blend](Barbara%20Swaps/030%20Iansan.blend) · [turnaround](Barbara%20Swaps/030%20Iansan.png) | kid → refit + body fit |
+| 031 | Jean (Alternate) | [.blend](Barbara%20Swaps/031%20Jean%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/031%20Jean%20%28Alternate%29.png) | tall woman → refit + body fit |
+| 032 | Jean (Censored) | [.blend](Barbara%20Swaps/032%20Jean%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/032%20Jean%20%28Censored%29.png) | tall woman → refit + body fit |
+| 033 | Jean | [.blend](Barbara%20Swaps/033%20Jean.blend) · [turnaround](Barbara%20Swaps/033%20Jean.png) | tall woman → refit + body fit |
+| 034 | Jean (Summer) | [.blend](Barbara%20Swaps/034%20Jean%20%28Summer%29.blend) · [turnaround](Barbara%20Swaps/034%20Jean%20%28Summer%29.png) | tall woman → refit + body fit |
+| 035 | Kachina | [.blend](Barbara%20Swaps/035%20Kachina.blend) · [turnaround](Barbara%20Swaps/035%20Kachina.png) | kid → refit + body fit |
+| 036 | Kamisato Ayaka | [.blend](Barbara%20Swaps/036%20Kamisato%20Ayaka.blend) · [turnaround](Barbara%20Swaps/036%20Kamisato%20Ayaka.png) | same body type as Barbara (exact skeleton) → body fit |
+| 037 | Kamisato Ayaka (Fruhling) | [.blend](Barbara%20Swaps/037%20Kamisato%20Ayaka%20%28Fruhling%29.blend) · [turnaround](Barbara%20Swaps/037%20Kamisato%20Ayaka%20%28Fruhling%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 038 | Keqing | [.blend](Barbara%20Swaps/038%20Keqing.blend) · [turnaround](Barbara%20Swaps/038%20Keqing.png) | same body type as Barbara (exact skeleton) → body fit |
+| 039 | Keqing (Feather) | [.blend](Barbara%20Swaps/039%20Keqing%20%28Feather%29.blend) · [turnaround](Barbara%20Swaps/039%20Keqing%20%28Feather%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 040 | Kirara | [.blend](Barbara%20Swaps/040%20Kirara.blend) · [turnaround](Barbara%20Swaps/040%20Kirara.png) | same body type as Barbara (exact skeleton) → body fit |
+| 041 | Kirara (Errantry) | [.blend](Barbara%20Swaps/041%20Kirara%20%28Errantry%29.blend) · [turnaround](Barbara%20Swaps/041%20Kirara%20%28Errantry%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 042 | Klee (Alternate) | [.blend](Barbara%20Swaps/042%20Klee%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/042%20Klee%20%28Alternate%29.png) | kid → refit + body fit |
+| 043 | Klee | [.blend](Barbara%20Swaps/043%20Klee.blend) · [turnaround](Barbara%20Swaps/043%20Klee.png) | kid → refit + body fit |
+| 044 | Kujou Sara | [.blend](Barbara%20Swaps/044%20Kujou%20Sara.blend) · [turnaround](Barbara%20Swaps/044%20Kujou%20Sara.png) | tall woman → refit + body fit |
+| 045 | Kuki Shinobu | [.blend](Barbara%20Swaps/045%20Kuki%20Shinobu.blend) · [turnaround](Barbara%20Swaps/045%20Kuki%20Shinobu.png) | same body type as Barbara (exact skeleton) → body fit |
+| 046 | Lan Yan | [.blend](Barbara%20Swaps/046%20Lan%20Yan.blend) · [turnaround](Barbara%20Swaps/046%20Lan%20Yan.png) | same body type, own skeleton → refit + body fit |
+| 047 | Layla | [.blend](Barbara%20Swaps/047%20Layla.blend) · [turnaround](Barbara%20Swaps/047%20Layla.png) | same body type as Barbara (exact skeleton) → body fit |
+| 048 | Linette | [.blend](Barbara%20Swaps/048%20Linette.blend) · [turnaround](Barbara%20Swaps/048%20Linette.png) | same body type as Barbara (exact skeleton) → body fit |
+| 049 | Lisa | [.blend](Barbara%20Swaps/049%20Lisa.blend) · [turnaround](Barbara%20Swaps/049%20Lisa.png) | tall woman → refit + body fit |
+| 050 | Lisa (Studentin) | [.blend](Barbara%20Swaps/050%20Lisa%20%28Studentin%29.blend) · [turnaround](Barbara%20Swaps/050%20Lisa%20%28Studentin%29.png) | tall woman → refit + body fit |
+| 051 | Lumine | [.blend](Barbara%20Swaps/051%20Lumine.blend) · [turnaround](Barbara%20Swaps/051%20Lumine.png) | same body type as Barbara (exact skeleton) → body fit |
+| 052 | Mavuika | [.blend](Barbara%20Swaps/052%20Mavuika.blend) · [turnaround](Barbara%20Swaps/052%20Mavuika.png) | tall woman → refit + body fit |
+| 053 | Mona (Alternate) | [.blend](Barbara%20Swaps/053%20Mona%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/053%20Mona%20%28Alternate%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 054 | Mona (Censored) | [.blend](Barbara%20Swaps/054%20Mona%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/054%20Mona%20%28Censored%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 055 | Mona | [.blend](Barbara%20Swaps/055%20Mona.blend) · [turnaround](Barbara%20Swaps/055%20Mona.png) | same body type as Barbara (exact skeleton) → body fit |
+| 056 | Mualani | [.blend](Barbara%20Swaps/056%20Mualani.blend) · [turnaround](Barbara%20Swaps/056%20Mualani.png) | same body type, own skeleton → refit + body fit |
+| 057 | Naganohara Yoimiya | [.blend](Barbara%20Swaps/057%20Naganohara%20Yoimiya.blend) · [turnaround](Barbara%20Swaps/057%20Naganohara%20Yoimiya.png) | same body type as Barbara (exact skeleton) → body fit |
+| 058 | Nahida | [.blend](Barbara%20Swaps/058%20Nahida.blend) · [turnaround](Barbara%20Swaps/058%20Nahida.png) | kid → refit + body fit |
+| 059 | Navia | [.blend](Barbara%20Swaps/059%20Navia.blend) · [turnaround](Barbara%20Swaps/059%20Navia.png) | tall woman → refit + body fit |
+| 060 | Nilou | [.blend](Barbara%20Swaps/060%20Nilou.blend) · [turnaround](Barbara%20Swaps/060%20Nilou.png) | same body type as Barbara (exact skeleton) → body fit |
+| 061 | Nilou (Fairy) | [.blend](Barbara%20Swaps/061%20Nilou%20%28Fairy%29.blend) · [turnaround](Barbara%20Swaps/061%20Nilou%20%28Fairy%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 062 | Ningguang | [.blend](Barbara%20Swaps/062%20Ningguang.blend) · [turnaround](Barbara%20Swaps/062%20Ningguang.png) | tall woman → refit + body fit |
+| 063 | Ningguang (Floral) | [.blend](Barbara%20Swaps/063%20Ningguang%20%28Floral%29.blend) · [turnaround](Barbara%20Swaps/063%20Ningguang%20%28Floral%29.png) | tall woman → refit + body fit |
+| 064 | Noelle | [.blend](Barbara%20Swaps/064%20Noelle.blend) · [turnaround](Barbara%20Swaps/064%20Noelle.png) | same body type as Barbara (exact skeleton) → body fit |
+| 065 | Qiqi | [.blend](Barbara%20Swaps/065%20Qiqi.blend) · [turnaround](Barbara%20Swaps/065%20Qiqi.png) | kid → refit + body fit |
+| 066 | Raiden Shogun | [.blend](Barbara%20Swaps/066%20Raiden%20Shogun.blend) · [turnaround](Barbara%20Swaps/066%20Raiden%20Shogun.png) | tall woman → refit + body fit |
+| 067 | Rosaria (Alternate) | [.blend](Barbara%20Swaps/067%20Rosaria%20%28Alternate%29.blend) · [turnaround](Barbara%20Swaps/067%20Rosaria%20%28Alternate%29.png) | tall woman → refit + body fit |
+| 068 | Rosaria (Censored) | [.blend](Barbara%20Swaps/068%20Rosaria%20%28Censored%29.blend) · [turnaround](Barbara%20Swaps/068%20Rosaria%20%28Censored%29.png) | tall woman → refit + body fit |
+| 069 | Rosaria | [.blend](Barbara%20Swaps/069%20Rosaria.blend) · [turnaround](Barbara%20Swaps/069%20Rosaria.png) | tall woman → refit + body fit |
+| 070 | Sangonomiya Kokomi | [.blend](Barbara%20Swaps/070%20Sangonomiya%20Kokomi.blend) · [turnaround](Barbara%20Swaps/070%20Sangonomiya%20Kokomi.png) | same body type as Barbara (exact skeleton) → body fit |
+| 071 | Sayu | [.blend](Barbara%20Swaps/071%20Sayu.blend) · [turnaround](Barbara%20Swaps/071%20Sayu.png) | kid → refit + body fit |
+| 072 | Shenhe (Dai) | [.blend](Barbara%20Swaps/072%20Shenhe%20%28Dai%29.blend) · [turnaround](Barbara%20Swaps/072%20Shenhe%20%28Dai%29.png) | tall woman → refit + body fit |
+| 073 | Shenhe | [.blend](Barbara%20Swaps/073%20Shenhe.blend) · [turnaround](Barbara%20Swaps/073%20Shenhe.png) | tall woman → refit + body fit |
+| 074 | Sigewinne | [.blend](Barbara%20Swaps/074%20Sigewinne.blend) · [turnaround](Barbara%20Swaps/074%20Sigewinne.png) | kid → refit + body fit |
+| 075 | Skirk | [.blend](Barbara%20Swaps/075%20Skirk.blend) · [turnaround](Barbara%20Swaps/075%20Skirk.png) | same body type as Barbara (exact skeleton) → body fit |
+| 076 | Sucrose | [.blend](Barbara%20Swaps/076%20Sucrose.blend) · [turnaround](Barbara%20Swaps/076%20Sucrose.png) | same body type as Barbara (exact skeleton) → body fit |
+| 077 | Varesa | [.blend](Barbara%20Swaps/077%20Varesa.blend) · [turnaround](Barbara%20Swaps/077%20Varesa.png) | same body type, own skeleton → refit + body fit |
+| 078 | Xiangling | [.blend](Barbara%20Swaps/078%20Xiangling.blend) · [turnaround](Barbara%20Swaps/078%20Xiangling.png) | same body type as Barbara (exact skeleton) → body fit |
+| 079 | Xianyun | [.blend](Barbara%20Swaps/079%20Xianyun.blend) · [turnaround](Barbara%20Swaps/079%20Xianyun.png) | tall woman → refit + body fit |
+| 080 | Xilonen | [.blend](Barbara%20Swaps/080%20Xilonen.blend) · [turnaround](Barbara%20Swaps/080%20Xilonen.png) | tall woman → refit + body fit |
+| 081 | Xinyan | [.blend](Barbara%20Swaps/081%20Xinyan.blend) · [turnaround](Barbara%20Swaps/081%20Xinyan.png) | same body type as Barbara (exact skeleton) → body fit |
+| 082 | Yae Miko | [.blend](Barbara%20Swaps/082%20Yae%20Miko.blend) · [turnaround](Barbara%20Swaps/082%20Yae%20Miko.png) | tall woman → refit + body fit |
+| 083 | Yanfei | [.blend](Barbara%20Swaps/083%20Yanfei.blend) · [turnaround](Barbara%20Swaps/083%20Yanfei.png) | same body type as Barbara (exact skeleton) → body fit |
+| 084 | YaoYao | [.blend](Barbara%20Swaps/084%20YaoYao.blend) · [turnaround](Barbara%20Swaps/084%20YaoYao.png) | kid → refit + body fit |
+| 085 | Yelan | [.blend](Barbara%20Swaps/085%20Yelan.blend) · [turnaround](Barbara%20Swaps/085%20Yelan.png) | tall woman → refit + body fit |
+| 086 | Yumemizuki Mizuki | [.blend](Barbara%20Swaps/086%20Yumemizuki%20Mizuki.blend) · [turnaround](Barbara%20Swaps/086%20Yumemizuki%20Mizuki.png) | same body type, own skeleton → refit + body fit |
+| 087 | Yun Jin | [.blend](Barbara%20Swaps/087%20Yun%20Jin.blend) · [turnaround](Barbara%20Swaps/087%20Yun%20Jin.png) | same body type as Barbara (exact skeleton) → body fit |
+| 088 | Aino | [.blend](Barbara%20Swaps/088%20Aino.blend) · [turnaround](Barbara%20Swaps/088%20Aino.png) | kid → refit + body fit (GIMI dump, rebuilt rig) |
+| 089 | Columbina | [.blend](Barbara%20Swaps/089%20Columbina.blend) · [turnaround](Barbara%20Swaps/089%20Columbina.png) | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
+| 090 | Escoffier | [.blend](Barbara%20Swaps/090%20Escoffier.blend) · [turnaround](Barbara%20Swaps/090%20Escoffier.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 091 | Ineffa | [.blend](Barbara%20Swaps/091%20Ineffa.blend) · [turnaround](Barbara%20Swaps/091%20Ineffa.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 092 | Jahoda | [.blend](Barbara%20Swaps/092%20Jahoda.blend) · [turnaround](Barbara%20Swaps/092%20Jahoda.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 093 | Lauma | [.blend](Barbara%20Swaps/093%20Lauma.blend) · [turnaround](Barbara%20Swaps/093%20Lauma.png) | tall woman → refit + body fit |
+| 094 | Linnea | [.blend](Barbara%20Swaps/094%20Linnea.blend) · [turnaround](Barbara%20Swaps/094%20Linnea.png) | same body type, own skeleton → refit + body fit (GIMI dump, rebuilt rig) |
+| 095 | Nefer | [.blend](Barbara%20Swaps/095%20Nefer.blend) · [turnaround](Barbara%20Swaps/095%20Nefer.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 096 | Nicole | [.blend](Barbara%20Swaps/096%20Nicole.blend) · [turnaround](Barbara%20Swaps/096%20Nicole.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 097 | Prune | [.blend](Barbara%20Swaps/097%20Prune.blend) · [turnaround](Barbara%20Swaps/097%20Prune.png) | kid → refit + body fit (GIMI dump, rebuilt rig) |
+| 098 | Sandrone | [.blend](Barbara%20Swaps/098%20Sandrone.blend) · [turnaround](Barbara%20Swaps/098%20Sandrone.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
+| 099 | Zibai | [.blend](Barbara%20Swaps/099%20Zibai.blend) · [turnaround](Barbara%20Swaps/099%20Zibai.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
 
 Not included: —.
 

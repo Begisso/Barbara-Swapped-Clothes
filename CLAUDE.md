@@ -4,7 +4,7 @@ Two projects live here. Each has a Claude Code skill with its pipeline, scripts 
 
 | Project | Skill | Result |
 |---|---|---|
-| Barbara in every character's outfit | `.claude/skills/genshin-outfit-swap` | 147 self-contained `.blend` files + turnaround PNGs |
+| Barbara in the female characters' outfits | `.claude/skills/genshin-outfit-swap` | 99 self-contained `.blend` files + turnaround PNGs |
 | Barbara's burst animation from video | `.claude/skills/video-to-blender-animation` | animated `.blend` matched to the footage |
 
 What was done so far, in order: `HISTORY.md`.
@@ -13,6 +13,9 @@ What was done so far, in order: `HISTORY.md`.
 
 > "We are just putting others' clothes on Barbara, with clothes re-adapted to her body."
 
+- Outfits of girls, tall women and kids only. Men's and boys' outfits were dropped (user, 2026-12-03: "males are all
+  failed. Remove males and boys"), together with every rule that existed only for them; don't bring them back.
+- Clothes keep their original look: straight, consistent hang, hem lengths where the original has them.
 - Nothing of the donor's body remains: no muscles, hair, animal ears, horns, tattoos, eyes or skin colour.
 - Head accessories (hats, hoods, headdresses, hair ornaments, glasses) **are clothes**: keep them and fit them to her head.
   Exception: masks and helmets that hide her face.

@@ -12,10 +12,9 @@ SW = os.path.join(ROOT, 'Barbara Swaps')
 rep = json.load(open(REPORT))
 num = rep['numbering']                                   # display -> 'NNN'
 info = {e['display']: e for e in rep['entries']}
-PREVIEWS = ['Barbara (Default)', 'Barbara (Summertime)', 'Noelle', 'Raiden Shogun', 'Zhongli', 'Klee', 'Hu Tao',
-            'Furina', 'Venti', 'Nahida']
-LABEL = {'Lady': 'tall woman → refit + body fit', 'Male': 'tall man → refit + body fit',
-         'Boy': 'boy → refit + body fit', 'Loli': 'kid → refit + body fit'}
+PREVIEWS = ['Barbara (Default)', 'Barbara (Summertime)', 'Noelle', 'Raiden Shogun', 'Jean', 'Klee', 'Hu Tao',
+            'Furina', 'Ganyu', 'Nahida']
+LABEL = {'Lady': 'tall woman → refit + body fit', 'Loli': 'kid → refit + body fit'}
 pngs = {f[:3]: f for f in os.listdir(SW) if f.lower().endswith('.png')}
 blends = {f[:3]: f for f in os.listdir(SW) if f.lower().endswith('.blend')}
 
@@ -56,16 +55,16 @@ parts = ' '.join(f'`Barbara-Swapped-Clothes-Part{i}-of-{NPARTS}.zip`' for i in r
 md = f"""# Barbara Swapped Clothes
 
 Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **{len(num) - 2} other characters**, plus her own two
-outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up.
+outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up. The outfits are those of the
+female characters: girls, tall women and kids.
 
-- Tall, male, boy and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
+- Tall-woman and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
   reshaped to Barbara's own body surface, measured on her Summertime model: bust, stomach, waist, hips, legs, arms and
   hands match hers, so all Barbaras share the same body. Clothing keeps its distance from the body; capes, skirt hems,
   wide trousers and big sleeves are left loose.
 - Every `.blend` is **self-contained**: all textures are packed, nothing points to files outside it, and each character's collection holds everything it needs (rig, meshes,
   head and light-direction helpers). Open it, or **File → Append → `NNN Name.blend` → Collection → `NNN Name`** into your own scene.
-- Exposed skin uses Barbara's own skin colour and skin shading on every outfit. Men's and boys' outfits also get a
-  smooth torso (no painted or sculpted muscles).
+- Exposed skin uses Barbara's own skin colour and skin shading on every outfit.
 - **Head accessories come along**: hats, hoods, headdresses, hair ornaments and glasses are fitted to Barbara's head. Hair
   goes under closed hoods, hats paint their shadow into her hair. What belongs to the other character's body stays off:
   hair, animal ears, horns, tails, eyes; so do masks that would hide her face.
@@ -77,7 +76,7 @@ outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader 
 
 Every file is in this repository, laid out as below: browse [Barbara Swaps](Barbara%20Swaps), open a file and use
 **Download raw file** to get just that one, or take everything with `git clone` / **Code → Download ZIP**.
-The same files come as three zips on the [Releases page](../../releases/tag/{TAG}): {parts}
+The same files come as zips on the [Releases page](../../releases/tag/{TAG}): {parts}
 (extract **all parts into the same folder**).
 
 

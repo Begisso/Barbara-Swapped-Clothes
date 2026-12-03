@@ -8,13 +8,13 @@ entry 002 = Barbara Summertime (user's model), then every staged outfit:
 Barbara's head (Summertime face + hair, cap removed, cap's painted hair shadow removed) on that outfit, refit to
 Barbara's skeleton (conform.py), own rig = Barbara's skeleton + the outfit's extra bones.
 """
-import bpy, bmesh, sys, os, json, re, traceback
+import bpy, bmesh, sys, os, json, re, traceback, math
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from hatsel import barbara_cap_mask
-from conform import build_bone_matrices, lbs_positions, REQUIRED
+from conform import build_bone_matrices, lbs_positions, low_torso, REQUIRED
 from hairshadow import bvh_from, adapt_hair_textures
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -53,14 +53,12 @@ if opts.get('profiles') and os.path.exists(opts['profiles']):
             BODYFIT['V4'] = dict(R={c: _np.array(t) for c, t in _v4['R'].items()}, hands=_v4['hands'])
 DX, DY = 1.0, 1.7
 HEAD = 'Bip001 Head'
-# outfits whose donor tattoos / body markings are painted out to Barbara's skin (user, 2026-12-02)
+# Barbara wears girls', tall women's and kids' outfits only: men's and boys' outfits were dropped (user, 2026-12-03:
+# "males are all failed. Remove males and boys"), with every rule that existed only for them.
+# body types whose bodies differ from Barbara's at the hips: groin filled to her surface (a narrower donor crotch
+# dipped up to 2.4 cm inside her thighs)
+HIP_TYPES = ('Lady', 'Loli')
 STOCKINGS = {'Escoffier': 0.64}             # sheer white stockings in a skin-like white: nothing below this height is skin
-LAYER_IN = {'Razor': dict(bone='+PelvisTwist CF A01', z=(0.78, 1.03), dist=0.032)}
-REF_SKIN = {'Baizhu': (0.92, 0.77, 0.64)}     # the asset pack gave him Kaeya's face texture
-TATTOO = {'Cyno', 'Arataki Itto', 'Ororon'}
-TATTOO_STRAPS = {'Arataki Itto'}             # dark straps painted on the same skin are clothes and stay
-# skin islands no colour/ID rule can separate from clothes: (atlas kind, UV0 box u0 u1 v0 v1) -> always skin
-EXTRA_SKIN = {'Cyno': [('Body', 0.24, 0.54, 0.845, 0.885)]}
 BODY_BVH = None
 CUR_DISPLAY = ['']
 BARBARA_SKIN_INFO = None
@@ -68,7 +66,7 @@ HEADLIKE_MISSING = re.compile(r'^\+(Hair|Ear|Eardrop|Hat|Horn|Eye|Tooth|Face|Hea
 # and belts (Itto, Charlotte, Eula ...); the ones on faces (Dottore's mask) hang under the head bone anyway
 TAIL_BONE = re.compile(r'^\+Tail', re.I)        # animal tails are the donor's body
 # (and Aino's stowed mechanical arm: its segments came apart on Barbara's skeleton)
-TAIL_EXTRA = {'Durin': re.compile(r'^\+GIMI0 Spine 09[3-8]$'), 'Aino': re.compile(r'^\+GIMI2 ')}   # rebuilt rig without bone names
+TAIL_EXTRA = {'Aino': re.compile(r'^\+GIMI2 ')}   # rebuilt rig without bone names
 TAIL_KEEP = {'Sayu', 'Yelan'}                   # costume tail, fur of the coat
 CLASSIFY_LOG = []          # islands moved to the head side by the v2 rules (back hair / hood / nape hair)
 SKILL_OBJ = re.compile(r'^(SkillObj_|AvatarItem_)|_Eff_Model|^EffectHair', re.I)
@@ -154,7 +152,11 @@ def face_seam_kd(face_obj, head_z):
     for i, p_ in enumerate(pts):
         kd.insert(p_, i)
     kd.balance()
+    SEAM_N[0] = len(pts)
     return kd if pts else None
+
+
+SEAM_N = [0]
 
 
 def seam_neck_mask(obj, neck_top, seam_kd, tol, cut_z=None):
@@ -521,6 +523,89 @@ def normalize_donor(arm):
     return 'rotated' if not upright else 'moved'
 
 
+LIMB_PARENT = {}       # +GIMI bone -> limb bone it wraps (limb_follow); the rig parents it there so posing the arm moves it
+LIMB_SEGS = [(f'Bip001 {s} {a}', f'Bip001 {s} {b}') for s in 'LR'
+             for a, b in (('UpperArm', 'Forearm'), ('Forearm', 'Hand'), ('Thigh', 'Calf'), ('Calf', 'Foot'))]
+
+
+def limb_follow(meshes, D, M, arm, log):
+    """Rebuilt rigs (+GIMI bones) can hang limb skin on bones parented elsewhere: Varka's upper arm is weighted to two
+    bones under the CLAVICLE, so it kept his shoulder angle while the forearm followed Barbara's -> the arm broke at the
+    elbow. A +GIMI bone whose vertices mostly wrap a limb segment follows that segment."""
+    pts = {}
+    for o in meshes:
+        gn = {g.index: g.name for g in o.vertex_groups}
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            if not v.groups:
+                continue
+            g = gn.get(max(v.groups, key=lambda x: x.weight).group)
+            if g and g.startswith('+GIMI') and g in M:
+                pts.setdefault(g, []).append(_np.array(mw @ v.co))
+    for g, P in pts.items():
+        if len(P) < 20:
+            continue
+        P = _np.array(P)
+        best = None
+        for a, b in LIMB_SEGS:
+            if a not in D or b not in D or a not in M:
+                continue
+            A, B_ = _np.array(D[a]), _np.array(D[b])
+            u = B_ - A
+            L = float(_np.linalg.norm(u))
+            u /= L
+            t = (P - A) @ u / L
+            r = _np.linalg.norm((P - A) - _np.outer((P - A) @ u, u), axis=1)
+            share = float(((t > 0.02) & (t < 0.98) & (r < 0.08)).mean())
+            if share > 0.7 and (best is None or share > best[0]):
+                best = (share, a)
+        if best and M[g] is not M[best[1]]:
+            old = M[g]
+            M[g] = M[best[1]]
+            LIMB_PARENT[g] = best[1]
+            log.setdefault('limb_follow', []).append((g, best[1], round(best[0], 2)))
+            # its own children that followed the same core bone go with it (Varka's sleeve hem hangs under the
+            # upper-arm bone and stayed at the shoulder, leaving a gap)
+            stack = [c.name for c in arm.data.bones[g].children] if g in arm.data.bones else []
+            while stack:
+                c = stack.pop()
+                if c in M and M[c] is old and not c.startswith('Bip001'):
+                    M[c] = M[best[1]]
+                    log['limb_follow'].append((c, best[1], 'child'))
+                    stack += [x.name for x in arm.data.bones[c].children]
+
+
+def mesh_hand_dirs(objs, D, BJ_, log):
+    """Rebuilt rigs: the hand's direction from the mesh - wrist joint -> centroid of the middle finger segments
+    (Finger11/21/31/41), on the donor and on Barbara's own body. Varka's template hand bone pointed elsewhere than his
+    mesh hand, so the hand came out bent at the wrist."""
+    def cents(meshes):
+        S, N = {}, {}
+        for o in meshes:
+            gn = {g.index: g.name for g in o.vertex_groups}
+            mw = o.matrix_world
+            for v in o.data.vertices:
+                if v.groups:
+                    g = gn.get(max(v.groups, key=lambda x: x.weight).group)
+                    if g and g.startswith('Bip001') and 'Finger' in g and g[-1] == '1' and g[-2] in '1234':
+                        S[g] = S.get(g, Vector()) + mw @ v.co
+                        N[g] = N.get(g, 0) + 1
+        return {g: S[g] / N[g] for g in S if N[g] >= 8}
+    cd, cb = cents(objs), cents([SUM_BODY])
+    out = {}
+    for s in 'LR':
+        names = [f'Bip001 {s} Finger{f}1' for f in range(1, 5)]
+        names = [n for n in names if n in cd and n in cb]
+        h = f'Bip001 {s} Hand'
+        if len(names) < 3 or h not in D or h not in BJ_:
+            continue
+        dd = sum((cd[n] for n in names), Vector()) / len(names) - D[h]
+        db = sum((cb[n] for n in names), Vector()) / len(names) - BJ_[h]
+        out[h] = (dd, db)
+        tmpl = D[f'Bip001 {s} Finger2'] - D[h] if f'Bip001 {s} Finger2' in D else dd
+        log.setdefault('hand_dir', {})[h] = round(float(math.degrees(dd.angle(tmpl))), 1)
+    return out
+
 def make_rig(name, donor, M, donor_head_desc, coll):
     rig = B_SUM.copy()
     rig.data = B_SUM.data.copy()
@@ -551,6 +636,8 @@ def make_rig(name, donor, M, donor_head_desc, coll):
         while pa is not None and pa.name not in ebs:
             pa = pa.parent
         eb.parent = ebs[pa.name] if pa is not None else ebs.get('Bip001 Pelvis')
+        if b.name in LIMB_PARENT and LIMB_PARENT[b.name] in ebs:
+            eb.parent = ebs[LIMB_PARENT[b.name]]
         eb.use_deform = b.use_deform
         added.append(b.name)
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -559,7 +646,7 @@ def make_rig(name, donor, M, donor_head_desc, coll):
     return rig, added
 
 
-def refit_mesh(o, M, fallback):
+def refit_mesh(o, M, fallback, low=None):
     me = o.data
     vg = {g.index: g.name for g in o.vertex_groups}
     groups = [[(vg[g.group], g.weight) for g in v.groups if g.group in vg] for v in me.vertices]
@@ -567,10 +654,10 @@ def refit_mesh(o, M, fallback):
     mwi = mw.inverted()
     if me.shape_keys:
         for kb in me.shape_keys.key_blocks:
-            new = lbs_positions([mw @ d.co for d in kb.data], groups, M, fallback)
+            new = lbs_positions([mw @ d.co for d in kb.data], groups, M, fallback, low)
             for d, nw in zip(kb.data, new):
                 d.co = mwi @ nw
-    new = lbs_positions([mw @ v.co for v in me.vertices], groups, M, fallback)
+    new = lbs_positions([mw @ v.co for v in me.vertices], groups, M, fallback, low)
     for v, nw in zip(me.vertices, new):
         v.co = mwi @ nw
     me.update()
@@ -607,7 +694,8 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
     if donor_face is not None:
         dsz = headacc.head_centre(donor_face)[1]
         k = float(_np.sqrt((bsz[0] * bsz[2]) / max(dsz[0] * dsz[2] * s * s, 1e-12)))
-        k = min(1.25, max(0.8, k))
+        # (was 0.8-1.25: every kid outfit sat on 0.8 for a true ~0.72 and kept hats ~11 % too big - Klee; men on 1.25)
+        k = min(1.45, max(0.65, k))
     for a in acc_objs:
         headacc.scale_about(a, hc, k)
     HP = headacc.world_points(hair)
@@ -857,7 +945,7 @@ def map_outlines(o, info):
 
 
 HAT_POSE = {'Qiqi': dict(scale=0.93, pitch=8.0, move=(0.0, -0.012, -0.032)),
-            'Klee': dict(scale=0.97, pitch=20.0, move=(0.0, -0.005, -0.03)),
+            'Klee': dict(scale=0.85, pitch=20.0, move=(0.0, -0.005, -0.045)),   # 'hat still toooooo big' (user)
             'Diona': dict(scale=1.0, pitch=16.0, move=(0.0, -0.01, -0.035)),
             'Dori': dict(scale=0.95, pitch=8.0, move=(0.0, 0.0, -0.03)),
             'Sucrose': dict(scale=0.95, pitch=10.0, move=(0.0, -0.005, -0.02)),
@@ -872,13 +960,13 @@ ACC_MOVE = {'Aino': (0.15, (0.0, 0.0, -0.02))}
 HAT_LINK = {'Lisa': 0.10}           # the lantern hangs off the tip of her hat
 NOT_HOOD = {'Charlotte', 'Jahoda', 'Klee', 'Sandrone', 'Lisa', 'Klee (Alternate)', 'Kirara (Errantry)'}   # big caps that reach low at the back
 TUCK_ABOVE = {'Emilie': 0.05}       # hats whose straps / ribbons pass a pigtail
-RIGID = {'Noelle', 'Fischl (Highness)', 'Sangonomiya Kokomi', 'Chiori', 'Kaveh', 'Zibai', 'Beidou', 'YaoYao', 'Aino'}
-RIGID_EYES = {'IlDotorre', 'Dainsleif', 'Thoma'}
+RIGID = {'Noelle', 'Fischl (Highness)', 'Sangonomiya Kokomi', 'Chiori', 'Zibai', 'Beidou', 'YaoYao', 'Aino'}
+RIGID_EYES = set()
 NO_SEAT = {'Klee'}                  # loose cap hanging off the back of the head: seating it lifts it off
-HOOD_DOWN = {'Razor'}               # hood too small for the pigtails -> worn down, flattened on the back
+HOOD_DOWN = set()                   # hood too small for the pigtails -> worn down, flattened on the back
 LOCK_COL = {'Lisa (Studentin)': [(0.57, 0.44, 0.38), (0.47, 0.36, 0.30), (0.60, 0.49, 0.42), (0.55, 0.41, 0.35)]}
-HAIR_LOCKS = {'Kaeya (Alternate)', 'Lisa'}    # whole locks lying on the chest
-HAIR_SCRAPS = {'Cyno', 'Razor', 'Ororon', 'Kaeya (Alternate)', 'Lisa'}      # tiny hair bits left on clavicle / neck bones
+HAIR_LOCKS = {'Lisa'}               # whole locks lying on the chest
+HAIR_SCRAPS = {'Lisa'}              # tiny hair bits left on clavicle / neck bones
 WRAP_TIES = {'Columbina': dict(z_top=0.05, shift=0.085)}     # bands of the donor's front locks -> Barbara's pigtails
 
 
@@ -911,13 +999,12 @@ def build_entry(idx, job):
             if (Vector((mid.x, mid.y)) - Vector((D['Bip001 Spine'].x, D['Bip001 Spine'].y))).length > 1.0:
                 raise RuntimeError('outfit mesh does not sit on its skeleton (broken model transforms)')
         parents_D = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
-        M, cinfo = build_bone_matrices(D, BJ, parents_D, palm=(BODYFIT.get('types', {}).get(job['display']) if BODYFIT else None) in ('Male', 'Boy'))
+        gimi_rig = any(b_.name.startswith('+GIMI') for b_ in arm.data.bones)
+        seg_dirs = mesh_hand_dirs([o for o in objs if o.type == 'MESH' and not o.name.startswith(('Face', 'EyeStar'))], D, BJ, info) if gimi_rig else None
+        M, cinfo = build_bone_matrices(D, BJ, parents_D, seg_dirs=seg_dirs, hip_align=True)
+        if cinfo.get('hip_align'):
+            info['hip_align_mm'] = [round(x * 1000, 1) for x in cinfo['hip_align']]
         info['scale'] = cinfo['scale']
-        info['thumb_alias'] = cinfo.get('thumb_alias')
-        if cinfo.get('thumb_map'):
-            import bodyfit3 as _bf3t
-            _bf3t.THUMB_ALIAS.update(cinfo['thumb_map'])
-        info['palm_roll'] = sorted(cinfo.get('palm_roll', {}))
         head_desc = {b.name for b in arm.data.bones[HEAD].children_recursive}
         meshes = [o for o in objs if o.type == 'MESH' and not o.name.startswith(('Face', 'EyeStar'))
                   and any(m.type == 'ARMATURE' and m.object == arm for m in o.modifiers)]
@@ -926,6 +1013,10 @@ def build_entry(idx, job):
         skill = [o for o in meshes if SKILL_OBJ.search(o.name)]
         info['skill_objects_removed'] = [o.name for o in skill]
         meshes = [o for o in meshes if o not in skill]
+        limb_follow(meshes, D, M, arm, info)
+        # coat tails / skirts weighted to the spine but hanging below it follow the hip anchor there (conform.lbs_positions)
+        LOW_ = low_torso(D, M, M['Bip001 Pelvis'])
+        info['low_torso_bones'] = len(LOW_['bones']) if LOW_ else 0
         coll = bpy.data.collections.new(name)
         sc.collection.children.link(coll)
         rig, added = make_rig(f'{name} | Rig', arm, M, head_desc, coll)
@@ -941,6 +1032,7 @@ def build_entry(idx, job):
         exact = abs(cinfo['scale'] - 1) < 0.002 and all(abs(k - 1) < 0.01 for k in cinfo['k'].values())
         info['exact_body'] = exact
         neck_found = False
+        seam_cov = set()
         import skinfix
         CUR_DISPLAY[0] = job['display']
         hms = {o: classify(o, arm, neck_top, seam, tol) for o in meshes}
@@ -1030,15 +1122,20 @@ def build_entry(idx, job):
             keep_m = [not h for h in hm]
             if not any(keep_m):
                 continue
-            if exact and seam is not None and not neck_found:
-                # does the kept outfit still reach the jaw seam (= the donor's own neck)? Nilou's neck island went to
-                # the head side -> no neck at all ("neck is missing again")
+            if exact and seam is not None:
+                # does the kept outfit still reach the jaw seam ALL ROUND (= the donor's own neck)? Nilou's neck island
+                # went to the head side -> no neck at all ("neck is missing again"); Sandrone's neck skin is on the
+                # dump's face part (never imported) and only her high collar touched the jaw ("Sandrone neck does not
+                # exist") -> coverage of the seam points, not any single touch
                 mwo = o.matrix_world
-                neck_found = any(seam.find(mwo @ v.co)[2] < 0.01 for v, k in zip(o.data.vertices, keep_m) if k)
+                for v, k in zip(o.data.vertices, keep_m):
+                    if k:
+                        for _c, i_, _d in seam.find_range(mwo @ v.co, 0.01):
+                            seam_cov.add(i_)
             trim(o, keep_m)
             import layers as _layers
             _layers.remember(o)
-            refit_mesh(o, M, M['Bip001 Pelvis'])
+            refit_mesh(o, M, M['Bip001 Pelvis'], LOW_)
             mw = o.matrix_world.copy()
             for uc in list(o.users_collection):
                 uc.objects.unlink(o)
@@ -1110,30 +1207,17 @@ def build_entry(idx, job):
             loc_r = _np.array(rig.matrix_world.translation)
             HF3 = BODYFIT['HF3']
             fh0 = _bf4.measure(outfit, loc_r, F4, ZC)
-            male4 = info['body_type'] in ('Male', 'Boy')
-            # refitted kids/boys are scaled up to Barbara's height and come out thicker: their body surface sat above
-            # the body/cloth threshold, half of it stayed unfitted (Klee, Sigewinne, Dori +10-20 %) -> thresholds x1.15
-            _bf4.TYPE_Q = 1.15 if info['body_type'] in ('Loli', 'Boy') else 1.0
-            PL, info['fit4_plan'] = _bf4.plans(fh0, V4['R'], male=male4)
+            # refitted kids are scaled up to Barbara's height and come out thicker: their body surface sat above the
+            # body/cloth threshold, half of it stayed unfitted (Klee, Sigewinne, Dori +10-20 %) -> thresholds x1.15
+            _bf4.TYPE_Q = 1.15 if info['body_type'] == 'Loli' else 1.0
+            PL, info['fit4_plan'] = _bf4.plans(fh0, V4['R'])
             info['fit4_dev_before'] = {c: _bf4.deviation(fh0[c], V4['R'][c], c) for c in PL}
             hd = _bf3.hand_measure(outfit, loc_r, parents_r, HF3)
             K = _bf3.hand_factors(hd, V4['hands'])
             info['fit4_hands'] = {b: v for b, v in K.items() if b.endswith('Hand')}
-            _bf4.R_TORSO = V4['R']['torso']
             import layers as _layers
             snap_ = _layers.snapshot(outfit, loc_r, F4, cinfo['scale']) if opts.get('layers', '1') == '1' else None
-            _bf4.CMAX = 1.5 if male4 else 1.1
-            info['bodyfit'] = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL, ZC, HF3, K, male=male4)
-            if male4:
-                # men's/boys' bodies are far from Barbara's: parts beyond the body window on the first pass (broad
-                # shoulders, chest, thick arms) only come within it once the rest has shrunk -> measure and fit again
-                info['fit4_passes'] = []
-                for _k in range(int(opts.get('male_passes', '3'))):
-                    bpy.context.view_layer.update()
-                    fh_ = _bf4.measure(outfit, loc_r, F4, ZC)
-                    PL_, st_ = _bf4.plans(fh_, V4['R'], male=True)
-                    r_ = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL_, ZC, None, None, male=False)
-                    info['fit4_passes'].append(dict(plan=st_, max_mm=r_.get('max_disp_mm')))
+            info['bodyfit'] = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL, ZC, HF3, K)
             if snap_ is not None:
                 bpy.context.view_layer.update()
                 info['layers'] = _layers.restore(snap_, outfit, loc_r)
@@ -1195,13 +1279,11 @@ def build_entry(idx, job):
             info['body_type'] = btype
             info['bodyfit'] = _bf.apply_fit(outfit, _np.array(rig.matrix_world.translation), btype,
                                             BODYFIT['prepared'], BODYFIT['SEG'], BODYFIT['F'], parents_r)
-        # Barbara's skin: no male muscle detail (men/boys), skin tone matched to hers (everyone)
+        # Barbara's skin: skin tone and shading matched to hers
         import skinfix
         stype = (BODYFIT['types'].get(job['display']) if BODYFIT else None) or 'Girl'
         safe = re.sub(r'[^\w\-]+', '_', job['display'])
         ref = skinfix.face_skin_ref(faces[0], lit=True) if faces else None
-        if job['display'] in REF_SKIN:
-            ref = _np.array(REF_SKIN[job['display']])
         info['skin_ref'] = [round(float(c), 3) for c in ref] if ref is not None else None
         global BARBARA_SKIN_INFO
         if BARBARA_SKIN_INFO is None:
@@ -1222,37 +1304,25 @@ def build_entry(idx, job):
             BODY_BVH = headacc.bvh_of([(SUM_BODY, vm_)])
         info['skin'] = {o.name: skinfix.fix_outfit(o, stype, os.path.join(TEX_DIR, 'skin'), f'{safe}_o{k}',
                                                    reuse=opts.get('reuse_tex') == '1', ref=ref,
-                                                   fill='tattoo' if job['display'] in TATTOO else None,
-                                                   barbara=BARBARA_SKIN_INFO or None,
-                                                   extra_skin=EXTRA_SKIN.get(job['display']), body_bvh=BODY_BVH,
-                                                   no_skin_below=STOCKINGS.get(job['display']),
-                                                   dark_cloth=job['display'] in TATTOO_STRAPS)
+                                                   barbara=BARBARA_SKIN_INFO or None, body_bvh=BODY_BVH,
+                                                   no_skin_below=STOCKINGS.get(job['display']))
                         for k, o in enumerate(outfit)}
-        if job['display'] in LAYER_IN:
-            # belt and trousers came through the back of the coat (Razor): pulled in under it
-            li = LAYER_IN[job['display']]
-            for o in outfit:
-                g_ = o.vertex_groups.get(li['bone'])
-                if g_ is None:
-                    continue
-                w_ = _np.array([next((x.weight for x in v.groups if x.group == g_.index), 0.0) for v in o.data.vertices])
-                P_ = headacc.world_points(o)
-                mv_ = _np.zeros(len(P_))
-                for c_ in headacc._islands(o.data):
-                    c_ = _np.array(c_)
-                    if w_[c_].mean() > 0.05 and w_[c_].max() > 0.3:
-                        z_, y_ = P_[c_, 2], P_[c_, 1]
-                        wz_ = _np.clip((z_ - li['z'][0]) / 0.06, 0, 1) * _np.clip((li['z'][1] + 0.03 - z_) / 0.03, 0, 1)
-                        mv_[c_] = li['dist'] * wz_ * _np.clip(y_ / 0.03, 0, 1)
-                i_ = _np.nonzero(mv_ > 1e-4)[0]
-                headacc._move_each(o, i_, _np.stack([0 * mv_[i_], -mv_[i_], 0 * mv_[i_]], 1))
-                info['layer_in'] = int(len(i_))
+        if info.get('body_type') in HIP_TYPES and BODYFIT and BODYFIT.get('V4'):
+            # nothing of the outfit inside her body around the hips (the fit cannot see the groin): "is between-legs
+            # still bent?"
+            import bodyskin
+            bpy.context.view_layer.update()
+            bodyskin.fill_inside(outfit, _np.array(rig.matrix_world.translation), BODYFIT['F4'], BODYFIT['V4']['R'],
+                                 BODYFIT['ZC'], info)
         info['outfit_verts'] = sum(len(o.data.vertices) for o in outfit)
         hair = copy_obj(TPL_HAIR, f'{name} | Barbara Hair', coll)
         face = copy_obj(SUM_FACE, f'{name} | Barbara Face', coll)
         eye = copy_obj(SUM_EYE, f'{name} | Barbara EyeStar', coll)
         head_parts = [hair, face, eye]
         # Barbara's own neck: refit bodies, and same-body outfits whose donor neck didn't survive the head split
+        if seam is not None:
+            info['neck_cover'] = round(len(seam_cov) / max(SEAM_N[0], 1), 2)
+            neck_found = info['neck_cover'] >= 0.7
         need_neck = (not exact) or (seam is not None and not neck_found)
         info['barbara_neck'] = need_neck
         head_parts.append(copy_obj(TPL_NECK, f'{name} | Barbara Neck', coll))

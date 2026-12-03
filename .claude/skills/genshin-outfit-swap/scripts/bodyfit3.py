@@ -269,15 +269,11 @@ def hand_frames(J):
     return fr
 
 
-THUMB_ALIAS = {f'DMZ {s} {k}': f'Bip001 {s} {n}' for s in 'LR' for k, n in (('01', 'Finger0'), ('02', 'Finger01'), ('03', 'Finger02'))}
 
 
 def hand_bone_map(parents, HF):
     out = {}
     for b in parents:
-        if b in THUMB_ALIAS and THUMB_ALIAS[b] in HF:      # men's thumb chain (see conform.py)
-            out[b] = THUMB_ALIAS[b]
-            continue
         n = b
         while n is not None and n not in HF and not n.endswith(('Forearm', 'UpperArm', 'Clavicle', 'Neck', 'Spine2')):
             n = parents.get(n)

@@ -2,9 +2,8 @@
 
 Exposed skin of an outfit = texels of its 'Body'-material faces that are skin-coloured AND share the skin's material
 ID (lightmap alpha) - the ID test also catches the darker painted muscle lines inside the skin.
-  male / boy outfits : skin -> Barbara's flat skin colour, neutral lightmap shading, flat normal map;
-                       bare torso/upper-arm skin geometry smoothed (abs/pecs) with rebuilt custom normals
-  other outfits      : skin tone matched to Barbara's (detail kept)
+  skin tone matched to Barbara's (the donor's soft painted light/dark kept), her lightmap values on it, and faces
+  that are mostly skin get her own Body material
 Works on material copies with new textures (Generated Textures/skin/...), the original materials stay untouched."""
 import os
 import bpy, bmesh
@@ -88,41 +87,6 @@ def _box(a, r):
     return c[k:k + H, k:k + W] - c[:H, k:k + W] - c[k:k + H, :W] + c[:H, :W]
 
 
-def flatten_painted_shading(rgb, mask, r=24):
-    """Painted muscle shading (abs/pec lines AND their highlights) on tight clothing -> the cloth's local base
-    colour. Two passes: a plain local mean finds the cloth colour, then a mean over only the texels near it
-    (trims, gold, patterns of a clearly different colour/brightness excluded) is written to those texels.
-    (v1 replaced only slightly darker texels: Alhaitham's shirt still showed faint abs.)"""
-    ys, xs = np.nonzero(mask)
-    if len(ys) == 0:
-        return rgb, 0
-    y0, y1 = max(ys.min() - r, 0), min(ys.max() + r + 1, mask.shape[0])
-    x0, x1 = max(xs.min() - r, 0), min(xs.max() + r + 1, mask.shape[1])
-    sub, cnt = _flatten_crop(rgb[y0:y1, x0:x1], mask[y0:y1, x0:x1], r)
-    out = rgb.copy()
-    out[y0:y1, x0:x1] = sub
-    return out, cnt
-
-
-def _flatten_crop(rgb, mask, r):
-    lw = np.array([0.3, 0.59, 0.11])
-    rgbf = rgb.astype(np.float64)
-    lD = rgbf @ lw
-    inl = mask.copy()
-    M = None
-    for _ in range(3):
-        w = inl.astype(np.float64)
-        C = _box(w, r)
-        M = _box(rgbf * w[..., None], r) / np.maximum(C, 1e-9)[..., None]
-        lM = M @ lw
-        chroma = np.linalg.norm(rgbf / np.maximum(lD, 1e-4)[..., None] - M / np.maximum(lM, 1e-4)[..., None],
-                                axis=-1)
-        inl = mask & (C > 0.2 * (2 * r + 1) ** 2) & (lD > 0.45 * lM) & (lD < 1.8 * lM) & (chroma < 0.25)
-    out = rgb.copy()
-    out[inl] = M[inl]
-    return out, int(inl.sum())
-
-
 def flagged_texels(obj, slot, flag, W, H, uv_name='UV0'):
     """texel mask (H, W) covered by triangles of `slot` whose vertices are all flagged."""
     me = obj.data
@@ -153,11 +117,9 @@ def flagged_texels(obj, slot, flag, W, H, uv_name='UV0'):
 SKIN_ID_LOG = []
 
 
-def skin_mask(obj, slot, DF, LM, ref, male=False, strict=False, fill=None, onbody_tex=None, seed_tex=None):
+def skin_mask(obj, slot, DF, LM, ref, strict=False, seed_tex=None):
     """Skin = same hue family as the character's face skin, not too far from it in colour (darker painted muscle
-    lines still count, leather/fur/cloth don't), and sharing the skin's material ID in the lightmap.
-    male: wider colour window + hole filling inside the skin-ID area, so the darker painted muscle shading
-    (Ororon's thighs, abs) is flattened too instead of standing out against the flat skin."""
+    lines still count, leather/fur/cloth don't), and sharing the skin's material ID in the lightmap."""
     H, W = DF.shape[:2]
     seen = np.zeros((H, W), bool)
     for uvn in ('UV0', 'UV1'):
@@ -184,13 +146,8 @@ def skin_mask(obj, slot, DF, LM, ref, male=False, strict=False, fill=None, onbod
     vals, cnt = np.unique(ids, return_counts=True)
     skin_id = vals[np.argmax(cnt)]
     idm = seen & (np.abs(LM[..., 3] - skin_id) < 0.02)
-    # on-body texels (faces lying on the body): painted skin shading on ANOTHER material ID still counts there for men
-    # (Cyno's upper chest under the collar is darker skin on a third ID and kept his tone/material)
-    reach = idm | (onbody_tex if onbody_tex is not None else False)
     # strict (Hair/Dress atlases): gold/beige trims sit close to skin colour there (Alhaitham's cape trims)
     d_max, h_max = (0.16, 10) if strict else (0.30, 22)
-    # (the colour rule stays on the skin's ID: on-body beige cloth close to skin colour - Zhongli's shirt - must not
-    # become skin; darker painted skin elsewhere is added for men below)
     skin = idm & (dist < d_max) & (dh < h_max) & (v > rv[0] * 0.55) \
         & (s > max(min(0.08, rs[0] * 0.55), rs[0] * 0.45))   # white bandages / fabric have ~no saturation (the
     # floor follows very pale donors: half of Columbina's legs stayed her own skin)
@@ -208,28 +165,6 @@ def skin_mask(obj, slot, DF, LM, ref, male=False, strict=False, fill=None, onbod
         skin = grown
     if strict and skin.sum() < 2000:
         return None, 0
-    if male:
-        # only DARKER, at least as saturated shading (painted muscle lines/shadows) - not light beige cloth that
-        # shares the skin's material ID (Zhongli's shirt turned skin-coloured)
-        wide = reach & (dist < 0.45) & (dh < (18 if strict else 32)) & (v > rv[0] * 0.38) & (v < rv[0] * 1.0) \
-            & (s > max(0.08, rs[0] * 0.6))
-        # grow from the confident skin into the wider window only (muscle lines/shadows touch real skin), then
-        # close small holes that are still inside the skin-ID area
-        grown = skin.copy()
-        for _ in range(60):
-            nxt = grown | (_grow(grown, 1) & wide)
-            if nxt.sum() == grown.sum():
-                break
-            grown = nxt
-        skin = grown | (_shrink(_grow(grown, 3), 3) & idm & (dh < 40))
-        # (NOT: every darker skin-hued on-body texel - that took the darker shades of Cyno's gold collar)
-        # painted marks ENCLOSED by skin, lighter ones too (Cyno's chest highlights kept his tan as two blotches):
-        # close the mask over 12 px, same material ID, skin-like hue, not dark (leather straps stay)
-        skin = skin | (_shrink(_grow(skin, 20), 20) & reach & seen & (dh < 40) & (v > rv[0] * 0.5))
-    if fill == 'tattoo':
-        # the donor's tattoos / body markings (Itto, Ororon): anything enclosed by skin (Itto's big red chest mark is
-        # ~70 px wide and not on the skin's material ID)
-        skin = skin | (_shrink(_grow(skin, 40), 40) & seen)
     return skin, float(skin_id)
 
 
@@ -523,12 +458,10 @@ def enclosed_faces(obj, sf, max_area=0.012):
     return out
 
 
-def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, barbara=None, extra_skin=None,
-               body_bvh=None, no_skin_below=None, dark_cloth=False):
+def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, barbara=None, body_bvh=None, no_skin_below=None):
     """Apply Barbara's skin to the outfit object's Body-material slots. ref = character's face skin colour.
-    fill='tattoo': also paint out the donor's tattoos/markings inside skin areas. barbara = barbara_skin_lm(...)
+    barbara = barbara_skin_lm(...)
     (+ 'outline' material): skin texels get her lightmap values and skin faces her own Body material."""
-    male = body_type in ('Male', 'Boy')
     stats = {}
     if ref is None:
         return {'skipped': 'no face skin reference'}
@@ -563,13 +496,11 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
             ob_tex = flagged_texels(obj, slot, fo, W, H)
         if kind != 'Body' and ob_tex is not None:
             # Hair/Dress atlases: normal skin rules, but only on texels of faces lying on the body
-            skin, sid = skin_mask(obj, slot, DF, LM, ref, male=male, fill=fill,
-                                  onbody_tex=ob_tex if male else None, seed_tex=seed)
+            skin, sid = skin_mask(obj, slot, DF, LM, ref, seed_tex=seed)
             if skin is not None:
                 skin = skin & ob_tex
         else:
-            skin, sid = skin_mask(obj, slot, DF, LM, ref, male=male, strict=(kind != 'Body'), fill=fill,
-                                  onbody_tex=ob_tex if male else None, seed_tex=seed)
+            skin, sid = skin_mask(obj, slot, DF, LM, ref, strict=(kind != 'Body'), seed_tex=seed)
         if skin is not None and no_skin_below is not None:
             low = np.array([(obj.matrix_world @ p.center).z < no_skin_below and p.material_index == slot for p in obj.data.polygons])
             skin = skin & ~face_texels(obj, slot, low, W, H)
@@ -592,84 +523,21 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
             if nt_.any():
                 skin = nt_ if skin is None else (skin | nt_)
                 sid = sid if skin is not None else 0
-        for k_, u0, u1, v0, v1 in (extra_skin or []):
-            # per-character skin islands no colour/ID rule can tell from the clothes (Cyno's upper chest: same gold
-            # tone and lightmap ID as his collar and belt)
-            if k_ != kind:
-                continue
-            me_ = obj.data
-            uvl = me_.uv_layers['UV0'].data
-            sel = np.zeros(len(me_.polygons), bool)
-            for p_ in me_.polygons:
-                if p_.material_index == slot:
-                    c_ = np.mean([uvl[l].uv[:] for l in p_.loop_indices], 0)
-                    sel[p_.index] = u0 <= c_[0] <= u1 and v0 <= c_[1] <= v1
-            et = face_texels(obj, slot, sel, W, H)
-            stats.setdefault('extra_skin_faces', {})[mat.name] = int(sel.sum())
-            skin = et if skin is None else (skin | et)
-        if fill == 'tattoo' and skin is not None and skin.any():
-            # tattoos on a mirrored UV seam are never 'enclosed' in texture space (Itto's red chest marks): every
-            # texel of a face that is mostly skin becomes skin
-            skin = skin | face_texels(obj, slot, skin_faces(obj, slot, skin, W, H, 0.5), W, H)
-        if fill == 'tattoo' and skin is not None and skin.any():
-            sf_ = skin_faces(obj, slot, skin, W, H, 0.5)
-            enc = enclosed_faces(obj, sf_) if kind == 'Body' else np.zeros(len(mi_), bool)
-            # only paint on the skin piece itself (its loose piece is mostly skin), not gems or chokers lying on it
-            import headacc
-            isl_ = np.zeros(len(obj.data.vertices), np.int64)
-            for k_, c_ in enumerate(headacc._islands(obj.data)):
-                isl_[np.asarray(c_)] = k_
-            fi_ = np.array([isl_[p_.vertices[0]] for p_ in obj.data.polygons])
-            tot_ = np.bincount(fi_, minlength=isl_.max() + 1)
-            enc &= (np.bincount(fi_, weights=sf_, minlength=isl_.max() + 1) / np.maximum(tot_, 1))[fi_] > 0.3
-            if (enc & (mi_ == slot)).any():
-                stats[f'{mat.name} enclosed'] = int((enc & (mi_ == slot)).sum())
-                skin = skin | face_texels(obj, slot, enc & (mi_ == slot), W, H)
-        if fill == 'tattoo' and skin is not None and dark_cloth and kind == 'Body':
-            # dark straps painted on the skin are clothes, only the body paint goes (Itto's chest straps)
-            v_, s_ = DF[..., :3].max(-1), (DF[..., :3].max(-1) - DF[..., :3].min(-1)) / np.maximum(DF[..., :3].max(-1), 1e-3)
-            dark = (v_ < 0.36) & (s_ < 0.45)
-            skin = skin & ~_grow(_grow(_shrink(dark, 3), 3), 1)
         if skin is not None and skin.sum() < 2000:
             skin = None
-        # men's outfits: the tight torso layer marked by the body fit -> no normal-map bumps / painted shading there
-        flat = None
-        fa = obj.data.attributes.get('bb_first')
-        if male and fa is not None:
-            fl = np.zeros(len(obj.data.vertices), bool)
-            fa.data.foreach_get('value', fl)
-            if fl.any():
-                flat = flagged_texels(obj, slot, fl, W, H)
-                if flat.sum() < 500:
-                    flat = None
-        if skin is None and flat is None:
+        if skin is None:
             stats[mat.name] = 'no exposed skin'
             continue
-        if skin is None:
-            skin = np.zeros((H, W), bool)
-        need_nm = male and nm is not None and tuple(nm.size) == (W, H)
-        if reuse and os.path.exists(paths['Diffuse']) and os.path.exists(paths['Lightmap']) and \
-                (not need_nm or os.path.exists(paths['Normalmap'])):
+        if reuse and os.path.exists(paths['Diffuse']) and os.path.exists(paths['Lightmap']):
             new_df, new_lm = bpy.data.images.load(paths['Diffuse']), bpy.data.images.load(paths['Lightmap'])
             new_df.colorspace_settings.name = dif.colorspace_settings.name
             new_lm.colorspace_settings.name = lm.colorspace_settings.name
-            new_nm = None
-            if need_nm:
-                new_nm = bpy.data.images.load(paths['Normalmap'])
-                new_nm.colorspace_settings.name = nm.colorspace_settings.name
             st = 'reused'
         else:
             med = np.median(DF[skin][:, :3], 0) if skin.any() else BARBARA_SKIN
             DFn, LMn = DF.copy(), LM.copy()
             bskin = barbara['skin'] if barbara is not None else BARBARA_SKIN
-            if male and skin.any():
-                DFn[skin, :3] = bskin
-                # one fixed neutral shadow threshold for every material: per-material medians differed (Body vs Hair
-                # atlas), so the toon shadow line jumped where two materials meet on the chest (Cyno)
-                LMn[skin, 1] = 0.5
-                LMn[skin, 0] = float(np.median(LM[skin][:, 0]))
-                LMn[skin, 2] = float(np.median(LM[skin][:, 2]))
-            elif skin.any():
+            if skin.any():
                 # Barbara's colour; only the donor's soft painted light/dark is kept (luminance, narrow range) -
                 # per-channel ratios kept the donor's hue in shading and tinted some Barbaras red/orange/grey
                 lw = np.array([0.3, 0.59, 0.11])
@@ -681,29 +549,10 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
                 # separate copy read only by her skin material (one shared ID put the donor's ramp row for HER ID on
                 # the boundary faces: lavender patches on Cyno's chest)
                 LMn[skin, :3] = barbara['lm'][:3]
-            n_flat_df = 0
-            if flat is not None:
-                # painted ambient-occlusion of sculpted muscles on tight clothing -> neutral; keep the cloth colour
-                g = LM[flat][:, 1]
-                LMn[flat, 1] = np.maximum(g, 0.5) if g.size else 0.5
-                # ... and the muscle lines painted into the colour texture itself (Alhaitham's shirt)
-                fl = flat & ~skin
-                if fl.any():
-                    DFn[..., :3], n_flat_df = flatten_painted_shading(DFn[..., :3], fl)
             new_df = _save(DFn, dif, f'{mtag} Diffuse', paths['Diffuse'])
             new_lm = _save(LMn, lm, f'{mtag} Lightmap', paths['Lightmap'])
-            new_nm = None
-            if need_nm:
-                NM = np.array(nm.pixels[:], dtype=np.float32).reshape(H, W, 4)
-                NM[skin, 0] = 0.5
-                NM[skin, 1] = 0.5
-                if flat is not None:
-                    NM[flat, 0] = 0.5
-                    NM[flat, 1] = 0.5
-                new_nm = _save(NM, nm, f'{mtag} Normalmap', paths['Normalmap'])
             st = dict(skin_texels=int(skin.sum()), skin_id=sid, extra_skin_ids=sorted(set(SKIN_ID_LOG)),
-                      donor_skin=[round(float(c), 3) for c in med],
-                      flattened_texels=int(flat.sum()) if flat is not None else 0)
+                      donor_skin=[round(float(c), 3) for c in med])
         new = mat.copy()
         new.name = f'{mat.name} (Barbara skin)'
         for n in new.node_tree.nodes:
@@ -712,14 +561,8 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
                     n.image = new_df
                 elif n.image == lm:
                     n.image = new_lm
-                elif nm is not None and n.image == nm and new_nm is not None:
-                    n.image = new_nm
         from hairshadow import _swap_material
         _swap_material(obj, slot, mat, new)
-        if male and skin.any():
-            st_geo = smooth_torso_skin(obj, slot, skin, W, H)
-            if isinstance(st, dict):
-                st['smoothed_verts'] = st_geo
         if barbara is not None and skin.any():
             bpath = os.path.join(out_dir, f'{mtag}_Lightmap_Barbara.png')
             if reuse and os.path.exists(bpath):
@@ -728,6 +571,12 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
             else:
                 LMb = np.array(new_lm.pixels[:], dtype=np.float32).reshape(H, W, 4)
                 LMb[skin, 3] = barbara['lm'][3]
+                # every texel of the faces that go to her skin material gets her lightmap (shadow threshold, ID):
+                # texels the colour test did not call skin kept the donor's 'always in shadow' values -> orange
+                # blotches over Sandrone's shoulder blades and spine ("yikes"). Read only by her skin material.
+                foot = face_texels(obj, slot, skin_faces(obj, slot, skin, W, H, 0.5), W, H)
+                LMb[foot, :3] = barbara['lm'][:3]
+                LMb[foot, 3] = barbara['lm'][3]
                 lm_b = _save(LMb, lm, f'{mtag} Lightmap Barbara', bpath)
             nf = assign_skin_faces(obj, slot, skin, W, H, barbara, new_df, lm_b, mtag)
             if isinstance(st, dict):
@@ -735,7 +584,7 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
             else:
                 st = dict(state=st, barbara_skin_faces=nf)
         stats[mat.name] = st
-    for an in ('bb_first', 'bb_onbody'):
+    for an in ('bb_onbody',):
         fa = obj.data.attributes.get(an)
         if fa is not None:
             obj.data.attributes.remove(fa)
@@ -745,65 +594,3 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, fill=None, ba
     return stats
 
 
-def smooth_torso_skin(obj, slot, skin, W, H, iters=8, lam=0.5):
-    """Laplacian-smooth bare torso/upper-arm skin (muscle sculpt); seams to clothing stay fixed. Rebuild normals."""
-    me = obj.data
-    uv = me.uv_layers['UV0'].data
-    vg = {g.index: g.name for g in obj.vertex_groups}
-    skin_faces = []
-    for poly in me.polygons:
-        if poly.material_index != slot:
-            continue
-        u = sum(uv[l].uv[0] for l in poly.loop_indices) / poly.loop_total
-        v = sum(uv[l].uv[1] for l in poly.loop_indices) / poly.loop_total
-        x, y = int((u % 1.0) * W) % W, int((v % 1.0) * H) % H
-        if skin[y, x]:
-            skin_faces.append(poly.index)
-    if not skin_faces:
-        return 0
-    sf = set(skin_faces)
-    vert_skin = set(v for i in skin_faces for v in me.polygons[i].vertices)
-    vert_other = set(v for p in me.polygons if p.index not in sf for v in p.vertices)
-    # open edges stay put too: Laplacian smoothing pulls a mesh boundary inward, so the chest skin's cut edge under a
-    # collar retracted and left a see-through hole (Cyno)
-    ecount = {}
-    for p in me.polygons:
-        for ek in p.edge_keys:
-            ecount[ek] = ecount.get(ek, 0) + 1
-    vert_bnd = set(v for ek, c in ecount.items() if c == 1 for v in ek)
-    movable = []
-    for vi in vert_skin - vert_other - vert_bnd:
-        gs = me.vertices[vi].groups
-        if gs and vg.get(max(gs, key=lambda g: g.weight).group) in TORSO:
-            movable.append(vi)
-    if not movable:
-        return 0
-    old_normals = [tuple(cn.vector) for cn in me.corner_normals]
-    nbr = {vi: set() for vi in movable}
-    mv = set(movable)
-    for e in me.edges:
-        a, b = e.vertices
-        if a in mv:
-            nbr[a].add(b)
-        if b in mv:
-            nbr[b].add(a)
-    co = {i: Vector(me.vertices[i].co) for i in set(movable) | set(j for s in nbr.values() for j in s)}
-    for _ in range(iters):
-        new = {}
-        for vi in movable:
-            if nbr[vi]:
-                avg = sum((co[j] for j in nbr[vi]), Vector()) / len(nbr[vi])
-                new[vi] = co[vi] + (avg - co[vi]) * lam
-        co.update(new)
-    for vi in movable:
-        me.vertices[vi].co = co[vi]
-    me.update()
-    vn = [tuple(v.normal) for v in me.vertices]
-    loops = []
-    for poly in me.polygons:
-        for li in poly.loop_indices:
-            vi = me.loops[li].vertex_index
-            loops.append(vn[vi] if (poly.index in sf and vi in mv) else old_normals[li])
-    me.normals_split_custom_set(loops)
-    me.update()
-    return len(movable)

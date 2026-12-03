@@ -165,8 +165,7 @@ def measure(objs, rig_loc, F, z_crotch):
 
 
 TYPE_Q = 1.0      # set per outfit: refitted kid/boy bodies come out thicker than the body/cloth threshold
-CMAX = 1.1        # set per outfit: men's/boys' bodies are 10-50 % larger than Barbara's; capped at 1.1 their hidden body was
-                  # assumed only 10 % larger and the rest never went ("male anatomy is god awful")
+CMAX = 1.1        # the donor's hidden body is assumed at most 10 % larger than Barbara's
 
 
 def _w(q, k):
@@ -211,7 +210,6 @@ def _plan_one(Draw, R, k):
     return Dp, w, c
 
 
-SIGMA_MALE = (1.0, 1.0)    # men's/boys' outfits: Barbara's full surface (their small-scale shape IS sculpted abs/pecs)
 
 
 SYM_TOL = 0.08     # left/right plans are averaged only where they agree within 8 % of Barbara's radius
@@ -225,10 +223,10 @@ def _sym(A, B, R):
     return np.where(agree, (A + B) / 2, A)
 
 
-def plans(D, R, male=False):
+def plans(D, R):
     """D: measured {chain: table}; R: symmetric Barbara {chain: table}. Returns {chain: (Dp, Delta)}, stats."""
     P, st = {}, {}
-    sig = (lambda k: SIGMA_MALE) if male else (lambda k: SIGMA[k])
+    sig = lambda k: SIGMA[k]
     Dp, w, c = _plan_one(D['torso'], R['torso'], 'torso')
     Dp = smooth(_sym(Dp, mirror(Dp), R['torso']), 1)
     Dl = gauss(R['torso'] - Dp, *sig('torso'))
@@ -325,6 +323,8 @@ def field(P, F, PL, z_crotch, HF=None, K=None, WH=None, hkeys=None):
                 th = (P[sel] - HF[hb]['a']) @ HF[hb]['u'] / HF[hb]['L']
                 gg = gg * _smoothstep(th, 0.85, 1.05)
             disp[sel] += gg[:, None] * ((k['k'] - 1) * (d - np.outer(x, fr['u'])))
+            if 'kl' in k:          # fingertip reach (finger_lengths in build_lineup): along the segment, from its joint
+                disp[sel] += g[sel][:, None] * np.outer((k['kl'] - 1) * np.maximum(x, 0.0), fr['u'])
     return disp
 
 
@@ -369,7 +369,7 @@ def smooth_disp(P, D):
     return out / np.maximum(cnt, 1e-9)[:, None]
 
 
-def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=False):
+def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None):
     """Move every outfit vertex (and shape key) by the spatial field. Returns stats."""
     hmap = hand_bone_map(parents, HF) if HF else {}
     hkeys = sorted(HF) if HF else []
@@ -395,7 +395,6 @@ def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=Fal
     allP = np.vstack([d[2] for d in data])
     ms = {c: smooth_disp(allP, np.concatenate([d[4][c] for d in data])[:, None].repeat(3, 1))[:, 0] for c in CHAINS}
     k0 = 0
-    smoothed = 0
     for o, co, P, mw, _, WH in data:
         me = o.data
         n = len(P)
@@ -404,6 +403,25 @@ def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=Fal
         disp = field(P, F, PL, z_crotch, HF, K, WH, hkeys)
         M_OVERRIDE = None
         k0 += n
+        if LOOSE_ITERS:
+            # loose layers (coats, capes, tails, skirts off the body) take the displacement smoothed ALONG THE GARMENT:
+            # the field pushes every point by its own body cell (5 deg x 1.3 cm), which printed a ripple into
+            # everything hanging free ("outfits are still wavey. Like... all of them"). Layers on the body keep the
+            # exact field (her shape); the blend follows the gap to the body; hands keep their own fit.
+            gapc = np.full(n, np.inf)
+            mb = np.zeros(n)
+            for c in CHAINS:
+                t, ang, r, rad = cyl(P, F[c])
+                g = r - bilinear(PL[c][0], t, ang, F[c])
+                take = mloc[c] > mb
+                mb[take] = mloc[c][take]
+                gapc[take] = g[take]
+            wl = _smoothstep(gapc, LOOSE_GAP[0], LOOSE_GAP[1])
+            if WH is not None:
+                wl = wl * (1 - np.clip(WH.sum(1) / 0.3, 0, 1))
+            if (wl > 0).any():
+                ds = _smooth_field(me, disp, LOOSE_ITERS)
+                disp = disp * (1 - wl)[:, None] + ds * wl[:, None]
         # pieces lying ON the body (any chain) -> skinfix may look for skin on the Hair/Dress atlases only there
         # (Ororon's thighs are on the hair atlas; gold cape trims nearby in colour are not on the body)
         onbody = np.zeros(n, bool)
@@ -413,14 +431,6 @@ def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=Fal
             onbody |= (mloc[c] > 0.3) & (gap > -0.03) & (gap < 0.012)
         ab = me.attributes.get('bb_onbody') or me.attributes.new('bb_onbody', 'BOOLEAN', 'POINT')
         ab.data.foreach_set('value', onbody.tolist())
-        # layers lying on the body (within 1.5 cm of the measured surface) - for the men's-outfit smoothing below
-        first = np.zeros(n, bool)
-        if male:
-            # torso only (abs/pecs); plain Laplacian on limbs shrank Zhongli's legs/arms by 13-19 %
-            c = 'torso'
-            t, ang, r, rad = cyl(P, F[c])
-            gap = r - bilinear(PL[c][0], t, ang, F[c])
-            first |= (mloc[c] > 0.5) & (np.abs(gap) < 0.015) & (t > F[c]['t0'] + 0.1) & (t < F[c]['t1'] - 0.12)
         n0 = _vnormals(me)
         cn0 = _cnormals(me)
         dlen = np.linalg.norm(disp, axis=1)
@@ -430,28 +440,6 @@ def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=Fal
         if mv.any():
             total[mv] = disp[mv] @ inv.T
         co2 = co + total
-        if first.any():
-            # sculpted muscle detail (abs/pecs) on skin AND tight shirts ("abs? on Barbara? Seriously?" - Alhaitham's
-            # shirt): smooth each layer's radial OFFSET from Barbara's surface along the mesh (200 Jacobi steps, open
-            # edges pinned) -> the bumps go, the layer order/spacing (low frequency) stays, no shrinking
-            Pw = co2 @ mw[:3, :3].T + mw[:3, 3] - rig_loc
-            fr = F['torso']
-            t, ang, r, rad = cyl(Pw, fr)
-            Rv = bilinear(R_TORSO, t, ang, fr) if R_TORSO is not None else bilinear(PL['torso'][0], t, ang, fr)
-            off = r - Rv
-            off2 = _smooth_scalar(me, off, first, iters=200, lam=0.5)
-            unit = rad / np.maximum(r, 1e-6)[:, None]
-            dw = (off2 - off)[:, None] * unit                 # world-space radial change
-            dw[~first] = 0
-            co3 = co2 + dw @ inv.T
-            total += co3 - co2
-            co2 = co3
-            smoothed += int(first.sum())
-        if first.any():
-            # mark the relaxed torso layer: skinfix flattens its normal map / painted shading (Alhaitham's shirt abs
-            # live in the textures, not only in the shape)
-            a = me.attributes.get('bb_first') or me.attributes.new('bb_first', 'BOOLEAN', 'POINT')
-            a.data.foreach_set('value', first.tolist())
         mv = np.linalg.norm(total, axis=1) > 1e-7
         if not mv.any():
             continue
@@ -481,7 +469,7 @@ def apply_fit(objs, rig_loc, parents, F, PL, z_crotch, HF=None, K=None, male=Fal
             me.update()
         moved += int(mv.sum())
         maxd = max(maxd, float(np.linalg.norm(total @ mw[:3, :3].T, axis=1).max()))
-    return {'fitted': moved, 'max_disp_mm': round(maxd * 1000, 1), 'relaxed_first_layer': smoothed}
+    return {'fitted': moved, 'max_disp_mm': round(maxd * 1000, 1)}
 
 
 def _vnormals(me):
@@ -515,6 +503,29 @@ def _smooth_vec(me, v, iters):
     return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
 
 
+LOOSE_GAP = (0.008, 0.025)   # gap to the body over which a layer goes from 'on the body' to 'loose'
+LOOSE_ITERS = 40             # Jacobi steps of the along-the-garment smoothing of the loose layers' displacement
+
+
+def _smooth_field(me, v, iters):
+    """Jacobi smoothing of a per-vertex vector field along mesh edges (not normalized)."""
+    ne = len(me.edges)
+    ev = np.empty(ne * 2, dtype=np.int64)
+    me.edges.foreach_get('vertices', ev)
+    ev = ev.reshape(ne, 2)
+    deg = np.zeros(len(v))
+    np.add.at(deg, ev[:, 0], 1)
+    np.add.at(deg, ev[:, 1], 1)
+    v = v.copy()
+    has = deg > 0
+    for _ in range(iters):
+        acc = np.zeros_like(v)
+        np.add.at(acc, ev[:, 0], v[ev[:, 1]])
+        np.add.at(acc, ev[:, 1], v[ev[:, 0]])
+        v[has] = 0.5 * v[has] + 0.5 * acc[has] / deg[has][:, None]
+    return v
+
+
 def _rotate(v, a, b):
     """rotate vectors v by the rotation taking unit a to unit b (row-wise, Rodrigues)."""
     k = np.cross(a, b)
@@ -529,7 +540,6 @@ def _rotate(v, a, b):
     return out
 
 
-R_TORSO = None   # Barbara's torso table (set by the builder) for the men's first-layer offset smoothing
 
 
 def _smooth_scalar(me, s, mask, iters=200, lam=0.5):

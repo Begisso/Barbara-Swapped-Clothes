@@ -17,22 +17,16 @@ EAR_BONE_ONLY = re.compile(r'^\+Ear(?!ring|drop)', re.I)
 # donor BODY parts that look like accessories (own colour + material ID): horns, inner ears. Median island colour
 # within 0.07 of one of these -> stays removed ("nothing of the donor's body may remain")
 BODY_ACC = {
-    'Arataki Itto': [(0.58, 0.15, 0.10)],                 # red horns
     'Ganyu': [(0.20, 0.15, 0.22)],                        # horns
     'Ganyu (Yu)': [(0.21, 0.15, 0.22)],
-    'Tighnari': [(0.63, 0.76, 0.20)],                     # inner ears
     'Kirara': [(0.15, 0.10, 0.10), (0.66, 0.69, 0.71)],   # cat ears (outer, inner fur)
     'Kirara (Errantry)': [(0.15, 0.10, 0.10), (0.66, 0.69, 0.71)],
-    'Kaedehara Kazuha': [(0.65, 0.19, 0.10), (0.77, 0.39, 0.26)],          # red hair streak
     'Arlecchino': [(0.22, 0.21, 0.21), (0.0, 0.0, 0.0)],                   # black hair streaks, X pupils
     'Escoffier': [(0.02, 0.25, 0.38)],                                      # eyes
     'Xinyan': [(0.93, 0.59, 0.27)],                                         # orange hair streak
     'Chevreuse': [(0.7, 0.6, 0.6), (0.6, 0.6, 0.6)],                        # pale hair streak
     'Diona': [(0.76, 0.36, 0.37), (0.82, 0.82, 0.80)],                      # cat ears (inside, fur)
-    'Gorou': [(0.9, 0.9, 0.9), (0.84, 0.81, 0.77)],                         # white hair streak
     'Varesa': [(0.59, 0.50, 0.36), (0.22, 0.20, 0.20)],                     # horn rings (the horns go)
-    'Durin': [(0.15, 0.14, 0.25), (0.28, 0.28, 0.49), (0.10, 0.09, 0.15),  # dragon horns
-              (0.22, 0.20, 0.27), (0.14, 0.13, 0.16), (0.24, 0.22, 0.29)],
 }
 HAIR_BONE = re.compile(r'^\+Hair', re.I)
 
@@ -47,20 +41,13 @@ FORCE = {
     'Nicole': dict(drop=[('Body', 0.7), ('Body', 0.0)]),             # cuffs of her elf ears
     'Nilou (Fairy)': dict(keep=[('Hair', 1.0)]),                     # golden laurels
     'Kamisato Ayaka (Fruhling)': dict(keep=[('Dress', 1.0)]),        # white flowers
-    'IlCapitano': dict(none=True),                                   # helmet with a full face mask
-    'IlDotorre': dict(none=True),                                    # skin-tight face masks don't fit another face
-    'Dainsleif': dict(none=True),
-    'Freminet': dict(none=True),                                     # diving helmet (not his everyday look)
     'Hu Tao': dict(same_id_hl=0.3),                                  # hats painted with the hair's own ID
     'Kachina': dict(same_id_hl=0.3, drop_col=[(0.3, (0.5, 0.5, 0.2))]),                 # (gem of her weapon)
     'Beidou': dict(keep_col=[(1.0, (0.6, 0.4, 0.3)), (1.0, (0.8, 0.7, 0.6)), (1.0, (0.6, 0.5, 0.3))]),  # gold hairpins
-    'Baizhu2': dict(keep_col=[(0.0, (0.7, 0.6, 0.5)), (0.0, (0.7, 0.7, 0.5)), (0.0, (0.8, 0.7, 0.6)), (0.0, (0.6, 0.5, 0.4))]),
-    'Kaeya (Alternate)': dict(keep_col=[(0.0, (0.3, 0.2, 0.2)), (0.0, (0.1, 0.1, 0.2))]),       # eye patch
     'Fischl': dict(keep_col=[(1.0, (0.1, 0.1, 0.1)), (1.0, (0.2, 0.2, 0.2))]),                  # eye patch
     'Fischl (Highness)': dict(keep=[('Hair', 0.3)]),
     'Varesa': dict(drop=[('Hair', 0.5), ('Hair', 0.7), ('Avatar_Girl_Catalyst_Varesa_Mat_Mask', None)],  # horns, ears, mask
                    drop_col=[(0.0, (0.38, 0.72, 0.7))]),
-    'Thoma': dict(keep_col=[(1.0, (0.2, 0.2, 0.1))]),                                            # headband
     'Sucrose': dict(keep=[('Hair', 1.0)], drop_col=[(0.0, (0.7, 0.8, 0.7)), (0.0, (0.6, 0.7, 0.6))]),                                                       # bridge of her glasses
     'Zibai': dict(keep=[('Body', 1.0)]),                                                         # crescent, long pin
     'Clorinde': dict(keep_bone=r'^\+HairS R D0'),                                               # feather of her hat
@@ -69,8 +56,7 @@ FORCE = {
     'Dori': dict(keep=[('Hair', 0.7)], hat_hair=True),                              # gold: brooch, glasses frame
 }
 # donors whose own-ID-but-odd-coloured pieces are hair (streaks, ends, dark undersides), not ornaments
-STRICT_ID = {'Alhatham', 'Columbina', 'Dehya', 'Diluc', 'Durin', 'Furina', 'Furina (Funingna)', 'Illuga', 'Layla',
-             'Lohen', 'Ororon', 'Xianyun', 'Xiao'}
+STRICT_ID = {'Columbina', 'Dehya', 'Furina', 'Furina (Funingna)', 'Layla', 'Xianyun'}
 
 
 def _islands(me):
@@ -1350,7 +1336,9 @@ def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None):
                 _move(o, np.array(c), dvec * (1.0 - 0.002 / dmin))
             info.append(('set down', int(sum(len(c) for _, c in cl)), round(float(dmin), 3)))
             continue
-        if dmin > gap:
+        # small pieces (under 100 vertices) more than 8 mm off her head: remnants tied to the donor's own hair (Kachina's
+        # ponytail holder came within 2 cm once her crown was scaled to the true head proportion)
+        if dmin > gap or (dmin > 0.008 and sum(len(c) for _, c in cl) < 100):
             for o, c in cl:
                 kill[o][c] = True
             info.append(('float', int(sum(len(c) for _, c in cl)), round(float(dmin), 3)))
