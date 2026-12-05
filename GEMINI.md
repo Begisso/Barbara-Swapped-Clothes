@@ -1,6 +1,6 @@
 # Barbara projects: working rules
 
-Two projects live here. Each has a Claude Code skill with its pipeline, scripts and lessons; read the skill before working.
+Two projects live here. Each has a skill with its pipeline, scripts and lessons; read the skill before working.
 
 | Project | Skill | Result |
 |---|---|---|
@@ -17,8 +17,8 @@ What was done so far, in order: `HISTORY.md`.
   failed. Remove males and boys"), together with every rule that existed only for them; don't bring them back.
 - Clothes keep their original look: straight, consistent hang, hem lengths where the original has them.
 - Nothing of the donor's body remains: no muscles, hair, animal ears, horns, tattoos, eyes or skin colour.
-- Head accessories (hats, hoods, headdresses, hair ornaments, glasses) **are clothes**: keep them and fit them to her head.
-  Exception: masks and helmets that hide her face.
+- Head accessories (hats, hoods, headdresses, hair ornaments, glasses, eyepatches) **are clothes**: keep them and fit
+  them to her head. Exception: masks and helmets that hide her face.
 - Barbara's own proportions on every outfit: bust, stomach, waist, hips, legs, arms, hands, neck width.
 - One skin colour and one skin shading (hers) on every outfit. Cloth in a skin-like colour must stay cloth.
 - No seams, holes, clipping, gaps or floating pieces; left and right symmetric where the body is symmetric.

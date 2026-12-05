@@ -190,7 +190,7 @@ Columbina's face mask, Aino's mechanical arm and the characters' effect meshes a
 ## How it was made
 
 - [HISTORY.md](HISTORY.md): what was built and fixed, in order.
-- [CLAUDE.md](CLAUDE.md): the working rules of the project.
+- [GEMINI.md](GEMINI.md): the working rules of the project.
 - [.claude/skills](.claude/skills): the two Claude Code skills with all scripts: `genshin-outfit-swap` (this pack) and
   `video-to-blender-animation` (Barbara's burst animation ported from video).
 
