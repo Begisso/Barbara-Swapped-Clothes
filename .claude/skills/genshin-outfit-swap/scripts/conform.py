@@ -61,6 +61,12 @@ def build_bone_matrices(D, B, parents_D, kclamp=(0.6, 1.7), seg_dirs=None, hip_a
                 # (rebuilt rigs) the segment's direction measured on the mesh, not the template bones
                 u, bdir = seg_dirs[b][0].normalized(), seg_dirs[b][1].normalized()
             R = u.rotation_difference(bdir).to_matrix()
+            if b.endswith(' Foot'):
+                # shoes keep their own angle and length: turning the donor's foot onto Barbara's (flat, platform-sandal)
+                # foot tipped every heel and even flat sneakers toe-up ("toes bent up for some reason ... heels")
+                RA[b] = Matrix.Identity(3)
+                info['k'][b] = 1.0
+                continue
             RA[b] = R @ stretch(u, k)
             info['k'][b] = round(k, 3)
 
@@ -75,6 +81,21 @@ def build_bone_matrices(D, B, parents_D, kclamp=(0.6, 1.7), seg_dirs=None, hip_a
     core = {n for n in core if n.startswith('Bip001')}
     M = {}
     hips = [f'Bip001 {s_} Thigh' for s_ in SIDES]
+    # the torso as ONE piece from the hip joints to the neck joint: one rotation, one stretch, anchored at the hips.
+    # Per spine segment the rigs' joint spacing (not anatomy) set the stretch: a kid's rig scaled to her height was
+    # squashed to 0.66 at the waist but 1.0 at the chest ("Nahida dress and coat weirdly bent on same height"),
+    # Eula's to 0.74 just under the bust and 1.08 above it (bust shapes differing from outfit to outfit)
+    spine = [n for n in ('Bip001 Spine', 'Bip001 Spine1', 'Bip001 Spine2') if n in core]
+    torso_M = None
+    if spine and 'Bip001 Neck' in Ds and 'Bip001 Neck' in B and all(h in B and h in Ds for h in hips):
+        hb_ = (B[hips[0]] + B[hips[1]]) / 2
+        hd_ = (Ds[hips[0]] + Ds[hips[1]]) / 2
+        dn, bn = Ds['Bip001 Neck'] - hd_, B['Bip001 Neck'] - hb_
+        if dn.length > 1e-4 and bn.length > 1e-4:
+            kt = max(kclamp[0], min(kclamp[1], bn.length / dn.length))
+            RAt = dn.normalized().rotation_difference(bn.normalized()).to_matrix() @ stretch(dn.normalized(), kt)
+            torso_M = Matrix.Translation(hb_) @ RAt.to_4x4() @ Matrix.Translation(-hd_) @ S
+            info['torso_k'] = round(kt, 3)
     for n in core:
         ra = RA.get(n) or ancestor_RA(parents_D.get(n))
         M[n] = Matrix.Translation(B[n]) @ ra.to_4x4() @ Matrix.Translation(-Ds[n]) @ S
@@ -91,6 +112,17 @@ def build_bone_matrices(D, B, parents_D, kclamp=(0.6, 1.7), seg_dirs=None, hip_a
             if sh.length < 0.06:            # (a larger jump means a broken rig measurement, not a construction offset)
                 M[n] = Matrix.Translation(hb) @ ra.to_4x4() @ Matrix.Translation(-hd) @ S
                 info['hip_align'] = [round(x, 4) for x in sh]
+    if torso_M is not None:
+        for n in spine:
+            M[n] = torso_M.copy()
+    # the shoe is one rigid piece on the foot: toe joints placed on HER toe joints (flat foot, higher ball than a
+    # heeled one) bent every heel's front up ("toes bent up for some reason ... heels"; Arlecchino, Beidou, Jean)
+    for s_ in SIDES:
+        f_ = f'Bip001 {s_} Foot'
+        if f_ in M:
+            for n in core:
+                if n.startswith(f'Bip001 {s_} Toe'):
+                    M[n] = M[f_]
     # every other donor bone follows its nearest core ancestor rigidly
     for n in D:
         if n in M:
@@ -116,7 +148,8 @@ def low_torso(D, M, hips_M):
     zh = (D['Bip001 L Thigh'].z + D['Bip001 R Thigh'].z) / 2
     if zt - zh < 0.02:
         return None
-    return dict(bones=bones, z_top=zt, z_hip=zh, M=hips_M)
+    zu = D['Bip001 Spine1'].z if 'Bip001 Spine1' in D and D['Bip001 Spine1'].z > zt + 0.02 else zt + (zt - zh)
+    return dict(bones=bones, z_top=zt, z_hip=zh, z_up=zu, M=hips_M)
 
 
 def lbs_positions(world_cos, vgroups_per_vert, M, fallback, low=None):
@@ -130,8 +163,15 @@ def lbs_positions(world_cos, vgroups_per_vert, M, fallback, low=None):
         acc = Vector((0.0, 0.0, 0.0))
         tw = 0.0
         t = 0.0
-        if low is not None and co.z < low['z_top']:
-            t = min(1.0, (low['z_top'] - co.z) / (low['z_top'] - low['z_hip']))
+        if low is not None:
+            # below the waist (the lowest spine joint) everything hanging from the torso follows the hips; the
+            # handover happens above it, between the spine joints, where the cloth lies on the body. A kid's torso
+            # scaled to her height is 2-5 cm longer than hers: a skirt hung on Spine1 (compressed 0.69) and a hip
+            # cloth bone beside it (not compressed) landed up to 4 cm apart across a handover band below the waist
+            # -> one fold right round the dress ("Nahida dress and coat weirdly bent on same height", Qiqi, Dori)
+            x_ = (low['z_up'] - co.z) / max(low['z_up'] - low['z_top'], 1e-4)
+            x_ = min(1.0, max(0.0, x_))
+            t = x_ * x_ * (3.0 - 2.0 * x_)
         for name, w in groups:
             m = M.get(name)
             if m is None or w <= 0.0:

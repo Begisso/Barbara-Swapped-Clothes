@@ -31,7 +31,7 @@ QMAX = {'torso': 1.65, 'leg': 1.45, 'arm': 1.5}
 # large-scale shape (bust volume, waist, hips, thigh/calf shape) but keeps its own small-scale form. Copying her
 # Summertime chest exactly (one smooth swimsuit front, no cleavage) flattened every bust into a board ("what happened
 # to front").
-SIGMA = {'torso': (4.0, 4.0), 'leg': (3.0, 4.0), 'arm': (3.0, 4.0)}
+SIGMA = {'torso': (4.0, 4.0), 'leg': (2.0, 2.5), 'arm': (3.0, 4.0)}
 REL_FULL, REL_ZERO = 1.35, 2.0          # (v3 style, no longer used for the fade)
 # layers outside the body follow it fully up to GAP_FULL from the body surface, fading out by GAP_ZERO. A relative
 # fade (r/D) let rigid pieces a few cm off the chest (Cyno's gold collar) lag behind the skin -> see-through gaps.
@@ -49,6 +49,7 @@ def frames(BJ, z_crotch, torso_off=None):
     hip = (J['Bip001 L Thigh'] + J['Bip001 R Thigh']) / 2
     neck = J['Bip001 Neck']
     t0 = (z_crotch - hip[2]) / (neck[2] - hip[2])
+    _T0[0] = t0
     F = {'torso': _frame(hip, neck, t0, TR['torso'][1])}
     if torso_off is not None:
         F['torso']['off'] = np.asarray(torso_off, float)
@@ -168,8 +169,31 @@ TYPE_Q = 1.0      # set per outfit: refitted kid/boy bodies come out thicker tha
 CMAX = 1.1        # the donor's hidden body is assumed at most 10 % larger than Barbara's
 
 
+BUST_T = (0.45, 0.88)    # torso rows (hip joints = 0, neck = 1) that hold the bust
+BUST_ANG = 75.0          # degrees either side of the front
+BUST_Q = (2.0, 2.6)      # QFULL, QMAX there
+BUST_SIG = (1.5, 1.5)    # low-pass of the bust correction (rows, 5-degree bins)
+_T0 = [None]             # torso table's t at row 0 edge (crotch), set by frames()
+
+
+def _bust_zone():
+    if _T0[0] is None:
+        return None
+    t = _T0[0] + (np.arange(NT) + 0.5) / NT * (TR['torso'][1] - _T0[0])
+    th = np.degrees(-np.pi + (np.arange(NA) + 0.5) / NA * 2 * np.pi)
+    return np.outer((t >= BUST_T[0]) & (t <= BUST_T[1]), np.abs(th) <= BUST_ANG)
+
+
 def _w(q, k):
     qf, qm = QFULL[k] * TYPE_Q, QMAX[k] * TYPE_Q
+    if k == 'torso':
+        # the innermost surface in front of the chest is her bust, however far out: counted as loose cloth beyond
+        # 1.65 x Barbara's radius, the biggest busts were the ones left untouched (Lauma, Nefer: "boob size too big",
+        # "inconsistency for big booba characters")
+        z = _bust_zone()
+        if z is not None:
+            qf = np.where(z, BUST_Q[0] * TYPE_Q, qf)
+            qm = np.where(z, BUST_Q[1] * TYPE_Q, qm)
     lo = np.clip((q - QMIN) / 0.15, 0, 1)
     hi = np.clip((qm - q) / (qm - qf), 0, 1)
     return np.where(np.isfinite(q), lo * hi, 0.0)
@@ -230,6 +254,15 @@ def plans(D, R):
     Dp, w, c = _plan_one(D['torso'], R['torso'], 'torso')
     Dp = smooth(_sym(Dp, mirror(Dp), R['torso']), 1)
     Dl = gauss(R['torso'] - Dp, *sig('torso'))
+    z = _bust_zone()
+    if z is not None:
+        # a bust is about as big as the low-pass (2.5 cm x 20 deg): it took only half of a big bust's excess away
+        # (Yelan, Nefer, Lauma stayed far bigger than Barbara). In the bust zone the finer-filtered correction is used
+        # wherever it shrinks more; a soft zone edge, never grows anything
+        zw = np.clip(gauss(z.astype(float), 2.0, 2.0) * 1.5, 0.0, 1.0)
+        fine = gauss(R['torso'] - Dp, *BUST_SIG)
+        Dl = Dl + zw * np.minimum(fine - Dl, 0.0)
+        st['bust_extra_mm'] = round(float(-(zw * np.minimum(fine - gauss(R['torso'] - Dp, *sig('torso')), 0.0)).min() * 1000), 1)
     P['torso'] = (Dp, np.clip(Dl, -0.45 * Dp, 0.6 * Dp))
     st['torso'] = dict(body=round(float(w.mean()), 3), c=round(c, 3))
     for k in ('leg', 'arm'):

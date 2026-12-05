@@ -24,7 +24,7 @@ BODY_ACC = {
     'Arlecchino': [(0.22, 0.21, 0.21), (0.0, 0.0, 0.0)],                   # black hair streaks, X pupils
     'Escoffier': [(0.02, 0.25, 0.38)],                                      # eyes
     'Xinyan': [(0.93, 0.59, 0.27)],                                         # orange hair streak
-    'Chevreuse': [(0.7, 0.6, 0.6), (0.6, 0.6, 0.6)],                        # pale hair streak
+    'Chevreuse': [(0.7, 0.6, 0.6), (0.6, 0.6, 0.6), (0.84, 0.78, 0.75)],    # pale hair streak
     'Diona': [(0.76, 0.36, 0.37), (0.82, 0.82, 0.80)],                      # cat ears (inside, fur)
     'Varesa': [(0.59, 0.50, 0.36), (0.22, 0.20, 0.20)],                     # horn rings (the horns go)
 }
@@ -298,6 +298,122 @@ def hair_continuations(hms, hair_id, tol=0.004, iters=8, max_n=None, hair_col=No
     return added
 
 
+def ribbons_up(outfit, acc_objs, head_z, top_band=0.02, length=0.2, reach=0.20, blend=0.10):
+    """Long hanging strips whose top ends at jaw height (Sandrone's red ribbons: the donor's hair hid where they start,
+    Barbara's doesn't - "red lents are detached"): the top `blend` of each is stretched up to the underside of the
+    head accessory right above it. Returns [(verts, lift mm)]."""
+    b = bvh_of([(o, None) for o in acc_objs])
+    if b is None:
+        return []
+    out = []
+    for o in outfit:
+        P = world_points(o)
+        for c in _islands(o.data):
+            c = np.array(c)
+            Q = P[c]
+            zt = Q[:, 2].max()
+            if abs(zt - head_z) > top_band or zt - Q[:, 2].min() < length or np.ptp(Q[:, 0]) > 0.06 \
+                    or not (0.04 < np.abs(Q[:, 0]).mean() < 0.2):
+                continue
+            top = Q[Q[:, 2] > zt - 0.01].mean(0)
+            hit = b.ray_cast(Vector(top), Vector((0.0, 0.0, 1.0)), reach)
+            if hit[0] is None:
+                continue
+            d = float(hit[3]) + 0.004
+            w = np.clip((Q[:, 2] - (zt - blend)) / blend, 0.0, 1.0)
+            w = w * w * (3 - 2 * w)
+            D = np.zeros_like(Q)
+            D[:, 2] = d * w
+            _move_each(o, c, D)
+            out.append((int(len(c)), round(d * 1000, 1)))
+    return out
+
+
+def keep_bun(hms, acc_masks, head, near=0.01, max_size=0.14, rounds=4):
+    """A hair bun the kept hairpin passes through ("Barb is missing tri-circular hair behind head on top of accessory"
+    - Chiori): small head-side islands behind and above the head joint within 1 cm of an accessory (then of islands
+    already taken) become part of the accessories. The whole scalp hair is too big to qualify. Returns
+    {obj: mask of the bun's vertices}."""
+    from mathutils.kdtree import KDTree
+    head = np.asarray(head, float)
+    pts = [world_points(o)[np.asarray(m, bool)] for o, m in acc_masks.items() if np.asarray(m, bool).any()]
+    if not pts:
+        return {}
+    cand = []
+    for o, hm in hms.items():
+        P = world_points(o)
+        hm_ = np.asarray(hm, bool)
+        for c in _islands(o.data):
+            c = np.array(c)
+            if hm_[c].mean() < 0.5:
+                continue
+            Q = P[c]
+            if np.ptp(Q, axis=0).max() > max_size or Q[:, 1].mean() < head[1] + 0.03 or Q[:, 2].mean() < head[2] + 0.05:
+                continue
+            cand.append((o, c, Q))
+    taken = {}
+    ref = np.vstack(pts)
+    for _ in range(rounds):
+        kd = KDTree(len(ref))
+        for i, p in enumerate(ref):
+            kd.insert(Vector(p), i)
+        kd.balance()
+        new = []
+        for o, c, Q in cand:
+            if o in taken and taken[o][c].all():
+                continue
+            if any(kd.find(Vector(q))[2] < near for q in Q[::2]):
+                taken.setdefault(o, np.zeros(len(o.data.vertices), bool))[c] = True
+                new.append(Q)
+        if not new:
+            break
+        ref = np.vstack([ref] + new)
+    for o, m in taken.items():
+        hms[o] = [h and not t for h, t in zip(hms[o], m)]
+        acc_masks[o] = np.asarray(acc_masks.get(o, np.zeros(len(m), bool)), bool) | m
+    return taken
+
+
+def recolour_hair(obj, mask, target, out_dir, tag):
+    """faces of `mask` get a copy of their material whose diffuse is the donor's hair recoloured to `target` (median
+    hair colour -> target, per channel, shading kept)"""
+    import os
+    import hairshadow
+    me = obj.data
+    mask = np.asarray(mask, bool)
+    col = _vertex_colours(obj)[mask]
+    col = col[np.isfinite(col[:, 0])]
+    if len(col) < 3:
+        return None
+    ratio = np.asarray(target, float) / np.maximum(np.median(col, 0), 0.02)
+    done = {}
+    for p in me.polygons:
+        if not mask[list(p.vertices)].all():
+            continue
+        mi = p.material_index
+        if mi not in done:
+            mat = obj.material_slots[mi].material
+            dif = next((n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'Diffuse' in n.name), None)
+            if dif is None:
+                done[mi] = mi
+                continue
+            W, H = dif.size
+            DF = np.array(dif.pixels[:], dtype=np.float32).reshape(H, W, 4)
+            DF[:, :, :3] = np.clip(DF[:, :, :3] * ratio[None, None, :], 0.0, 1.0)
+            os.makedirs(out_dir, exist_ok=True)
+            img = hairshadow._save(DF, dif, f'{tag} Bun Diffuse', os.path.join(out_dir, f'{tag}_Bun_Diffuse.png'))
+            new = mat.copy()
+            new.name = f'{mat.name} ({tag} bun)'
+            for n in new.node_tree.nodes:
+                if n.type == 'TEX_IMAGE' and n.image == dif:
+                    n.image = img
+            obj.data.materials.append(new)
+            done[mi] = len(obj.data.materials) - 1
+        p.material_index = done[mi]
+    me.update()
+    return [round(float(r), 2) for r in ratio]
+
+
 def drop_locks(hms, cols, skip=None, tol=0.04):
     """Donor hair locks lying on the chest that no bone / contact rule reaches (Lisa Studentin's braids): hair-material
     islands whose median colour is one of cols -> head side."""
@@ -483,6 +599,10 @@ def accessory_mask(obj, head_mask, skin_ref, hair_col, log=None, head_z=None, ha
             log.append(rec)
         other_id = iid is None or hair_id is None or abs(iid - hair_id) > 0.02
         if not ok and ((why == 'haircol' and (other_id or not on_hair)) or
+                       # an eye patch's own pieces lie on the face too: they join the kept part they touch
+                       # (Chevreuse's patch kept only its rim - her iris showed through the hole);
+                       # exclude face-rigged body parts (eyeballs/lashes/brows: f_body > 0.5)
+                       (why == 'face' and sl_ < 0.5 and mat_kind != 'Face' and f_body <= 0.5) or
                        (why == 'skincol' and on_hair and other_id and zlo > 0.05) or
                        (why == 'hairid' and hl_ <= 0.12 and display not in STRICT_ID) or
                        (why == 'hairbone' and not on_hair and other_id and hl_ < 0.7)):
@@ -509,12 +629,15 @@ def accessory_mask(obj, head_mask, skin_ref, hair_col, log=None, head_z=None, ha
             surf = bvh_of([(obj, acc)])
             rest = []
             for c, rec in cands:
-                # small ornaments high on the head may hover a little over what they decorate (brooch on a hat)
-                tol_ = 0.012 if len(c) < 40 and float(P[c][:, 2].min()) - (head_z or 0) > 0.12 else 0.004
+                # small ornaments high on the head may hover a little over what they decorate (brooch on a hat),
+                # and small non-Face face-accessory details (Chevreuse's gold eyepatch stars) sit a few mm off the rim
+                is_face_detail = rec is not None and rec.get('why') == 'face' and len(c) < 40
+                tol_ = 0.015 if is_face_detail else (0.012 if len(c) < 40 and float(P[c][:, 2].min()) - (head_z or 0) > 0.12 else 0.004)
                 # (small ones against the kept SURFACE: a gem in the middle of a big flat hat face is far from its vertices)
                 near_ = (lambda q: surf.find_nearest(Vector(q), tol_)[0] is not None) if len(c) < 40 and surf is not None \
                     else (lambda q: kd.find(Vector(q))[2] < tol_)
-                if sum(bool(near_(q)) for q in P[c]) >= max(1 if len(c) < 6 else 3, 0.05 * len(c)):
+                need_hits = 1 if (len(c) < 6 or (is_face_detail and len(c) <= 8)) else (2 if is_face_detail else max(3, 0.05 * len(c)))
+                if sum(bool(near_(q)) for q in P[c]) >= need_hits:
                     acc[c] = True
                     if rec is not None:
                         rec['ok'], rec['why'] = True, 'contact'
@@ -659,19 +782,69 @@ def scale_about(obj, c, k):
 
 
 def fit_groups(acc_objs, hair_bvh, hc, scale, head_z, clearance=0.002, max_move=0.06, contact=0.02, eyes=None,
-               skip=None, rigid=False, eyes_rigid=False):
+               skip=None, rigid=False, eyes_rigid=False, face_bvh=None, face_pts=None, bang_bvh=None):
     """Rigid radial move of every accessory group so it sits on Barbara's hair the way it sat on the donor's.
     Gap = radial distance to the outer hair surface seen from the head centre, per vertex. The group's vertices that
     were within 2 cm of the donor's hair keep their gap on average (median); groups that never touched it only leave
     her hair (their lowest 10 % of vertices end up outside)."""
     st = []
+    items = []
     for o in acc_objs:
         ga = o.data.attributes.get('bb_accgap')
         dg = np.full(len(o.data.vertices), np.nan)
         if ga is not None:
             ga.data.foreach_get('value', dg)
         dg[dg > 8.0] = np.nan
+        fa = o.data.attributes.get('bb_facegap')
+        dfg = np.full(len(o.data.vertices), np.nan)
+        if fa is not None:
+            fa.data.foreach_get('value', dfg)
+        dfg[dfg > 8.0] = np.nan
         for g in groups(o):
+            items.append((o, g, dg, dfg))
+    # merge nearby face_group pieces on the same object & same side of the face (within 2.5 cm) so an eyepatch's
+    # detached stars / inlays (Chevreuse) move rigidly together as one unit
+    merged = []
+    used_f = [False] * len(items)
+    for i_, (o_, g_, dg_, dfg_) in enumerate(items):
+        if used_f[i_]:
+            continue
+        if skip is not None and o_ in skip and skip[o_][g_].any():
+            merged.append((o_, g_, dg_, dfg_))
+            used_f[i_] = True
+            continue
+        Pi = world_points(o_)[g_]
+        if face_group(Pi, hc, head_z):
+            used_f[i_] = True
+            comb = [g_]
+            Pacc = Pi
+            for _ in range(3):
+                added = False
+                for j_, (oj, gj, _, _) in enumerate(items):
+                    if used_f[j_] or oj is not o_:
+                        continue
+                    if skip is not None and oj in skip and skip[oj][gj].any():
+                        continue
+                    Pj = world_points(oj)[gj]
+                    if not face_group(Pj, hc, head_z):
+                        continue
+                    if np.linalg.norm(Pj[:, None, :] - Pacc[None, :, :], axis=2).min() < 0.025:
+                        comb.append(gj)
+                        Pacc = np.vstack([Pacc, Pj])
+                        used_f[j_] = True
+                        added = True
+                if not added:
+                    break
+            merged.append((o_, np.concatenate(comb) if len(comb) > 1 else g_, dg_, dfg_))
+        else:
+            merged.append((o_, g_, dg_, dfg_))
+            used_f[i_] = True
+    items = merged
+    # biggest first: small pieces resting on another accessory follow it (below)
+    items.sort(key=lambda t: -len(t[1]))
+    P0s = [world_points(o)[g].copy() for o, g, _, _ in items]
+    for k_, (o, g, dg, dfg) in enumerate(items):
+        if True:
             if skip is not None and o in skip and skip[o][g].any():
                 continue                                  # part of a hat seated as a whole
             P = world_points(o)[g]
@@ -686,13 +859,31 @@ def fit_groups(acc_objs, hair_bvh, hc, scale, head_z, clearance=0.002, max_move=
                 st.append((o.name, int(len(g)), 'mask', 0, round(t * 1000, 1)))
                 continue
             if face_group(P, hc, head_z):
-                # glasses, eye patches, masks follow Barbara's eyes, not her head size (Xianyun's glasses sat low)
+                # face accessories (glasses, eye patches, monocles) MUST run before _follow: Beidou's 34-vert
+                # eyepatch strap passed near her back hairpin and got hijacked by _follow onto the hairpin!
                 if eyes is not None:
                     align_to_eyes(o, g, *eyes)
                     P = world_points(o)[g]
                 if P[:, 0].min() < -0.035 and P[:, 0].max() > 0.035 and P[:, 2].max() - P[:, 2].min() < 0.06:
                     t = rigid_front(o, g, hair_bvh, hc, d0)
                     st.append((o.name, int(len(g)), 'glasses', 0, round(t * 1000, 1)))
+                    continue
+                if face_bvh is not None:
+                    # eye patches, monocles: on her FACE as they sat on the donor's face. Measured against hair + face
+                    # they went on top of her bangs (Beidou) or, where the donor's bangs had covered them, 1 cm into
+                    # her face (Chevreuse, Fischl: "all eyepatch outfits are distorted and wrong"); per-vertex moves
+                    # bent the monocle ring (Charlotte). Rigid, so the shape stays; her bangs fall over them.
+                    r_ = face_piece(o, g, face_bvh, hc, dfg[g] * scale, face_pts=face_pts, bang_bvh=bang_bvh)
+                    if r_ is not None:
+                        st.append((o.name, int(len(g)), 'face', r_[0], r_[1]))
+                        continue
+            if len(g) < 100:
+                # a small piece resting on a bigger accessory (closer to it than to the donor's hair) moves with it:
+                # fitted on its own, Kachina's triangle on her emblem drifted off and was dropped as a loose piece
+                fol = _follow(k_, items, P0s, d0)
+                if fol is not None:
+                    _move(o, g, fol)
+                    st.append((o.name, int(len(g)), 'follow', 0, round(float(np.linalg.norm(fol)) * 1000, 1)))
                     continue
             u = P.mean(0) - hc
             u /= max(np.linalg.norm(u), 1e-9)
@@ -707,13 +898,19 @@ def fit_groups(acc_objs, hair_bvh, hc, scale, head_z, clearance=0.002, max_move=
                 _move(o, g, T_)
                 e2 = envelope_gap(hair_bvh, hc, world_points(o)[g])
                 p5 = float(np.nanpercentile(e2, 5)) if np.isfinite(e2).any() else 0.0
-                if p5 < -0.006:
-                    _move(o, g, u * min(0.02, -0.004 - p5))
+                if not rigid and p5 < 0.001:
+                    push_out(o, g, hair_bvh, hc, clearance=0.0025)
+                elif p5 < -0.002:
+                    _move(o, g, u * min(0.02, 0.002 - p5))
                 how, t = 'rigid', float(np.linalg.norm(T_))
             elif touch.sum() >= max(3, 0.02 * len(g)):
                 D = contact_field(o, g, P, hc, d0, e, touch, max_move)
                 _move_each(o, g, D)
                 how, t = 'conform', float(np.median(np.linalg.norm(D, axis=1)))
+                # parts that never touched the donor's hair (bow tails, ribbon ends) only rode along and sank into
+                # her hair (Jean (Summer)'s bow, Yoimiya's ribbons): pushed out onto it
+                if push_out(o, g, hair_bvh, hc) > 0.0:
+                    how = 'conform+out'
             elif np.isfinite(e).any():
                 p10 = float(np.nanpercentile(e, 10))
                 t, how = (clearance - p10 if p10 < clearance else 0.0), 'free'
@@ -724,6 +921,130 @@ def fit_groups(acc_objs, hair_bvh, hc, scale, head_z, clearance=0.002, max_move=
                 t, how = 0.0, 'nohair'
             st.append((o.name, int(len(g)), how, int(touch.sum()), round(t * 1000, 1)))
     return st
+
+
+def push_out(o, g, bvh, hc, clearance=0.002, sigma=0.01, max_push=0.04, iters=3):
+    """vertices of group g inside the surface (radially from the head centre) pushed out to `clearance`; neighbours
+    follow (Gaussian) - a soft piece bends onto the hair instead of sinking in. Also checks triangle centroids so
+    narrow ribbons whose vertices straddle a curved bang ridge (Ningguang Floral) are pushed clear too."""
+    from mathutils.kdtree import KDTree
+    best = 0.0
+    loc = {int(v): j for j, v in enumerate(g)}
+    o.data.calc_loop_triangles()
+    tris = np.array([[loc[v] for v in t.vertices] for t in o.data.loop_triangles
+                     if all(v in loc for v in t.vertices)], dtype=np.int64)
+    for _ in range(iters):
+        P = world_points(o)[g]
+        e = envelope_gap(bvh, hc, P)
+        if len(tris):
+            C = P[tris].mean(1)
+            ec = envelope_gap(bvh, hc, C)
+            bad_t = np.isfinite(ec) & (ec < clearance - 0.0005)
+            if bad_t.any():
+                for t_idx, e_val in zip(tris[bad_t], ec[bad_t]):
+                    for vi in t_idx:
+                        if not np.isfinite(e[vi]) or e_val < e[vi]:
+                            e[vi] = e_val
+        need = np.isfinite(e) & (e < clearance - 0.0005)
+        if not need.any():
+            break
+        ki = np.nonzero(need)[0]
+        U = P[ki] - hc
+        U /= np.maximum(np.linalg.norm(U, axis=1, keepdims=True), 1e-9)
+        Dk = U * np.minimum(clearance - e[ki], max_push)[:, None]
+        kd = KDTree(len(ki))
+        for k, i in enumerate(ki):
+            kd.insert(Vector(P[i]), k)
+        kd.balance()
+        D = np.zeros_like(P)
+        for j in range(len(P)):
+            nb = kd.find_range(Vector(P[j]), 3 * sigma)
+            if nb:
+                k = np.array([n[1] for n in nb])
+                w = np.exp(-0.5 * (np.array([n[2] for n in nb]) / sigma) ** 2)
+                D[j] = (Dk[k] * w[:, None]).sum(0) / w.sum() * w.max()
+        # Every sunken vertex must move at least its own required push (don't let smaller neighbours pull it back in)
+        dn_cur = np.linalg.norm(D[ki], axis=1, keepdims=True)
+        dn_req = np.linalg.norm(Dk, axis=1, keepdims=True)
+        D[ki] = np.where(dn_cur < dn_req, Dk, D[ki])
+        _move_each(o, g, D)
+        best = max(best, float(dn_req.max()))
+    return best
+
+
+def push_hat_straps(cl, bvh, hc, head_z, clearance=0.0025, sigma=0.015, max_push=0.03, iters=3):
+    """Low front forehead/temple strap islands of a seated non-hood hat (Emilie's left forehead headband) whose
+    front vertices still sink into Barbara's untucked bangs after tuck_hair are pushed out onto her bangs
+    without disturbing the hat crown or pigtails."""
+    from mathutils.kdtree import KDTree
+    objs = list({o for o, _ in cl})
+    if is_hood(bvh_of([(o, _mask_of(o, cl)) for o in objs]), hc):
+        return 0
+    moved = 0
+    for o, c in cl:
+        c = np.asarray(c)
+        if len(c) > 150:
+            continue
+        P = world_points(o)[c]
+        if P[:, 2].min() >= hc[2] + 0.04:
+            continue
+        hit_any = False
+        for _ in range(iters):
+            P = world_points(o)[c]
+            front = (P[:, 2] < hc[2] + 0.06) & (P[:, 1] < hc[1] - 0.01) & (np.abs(P[:, 0] - hc[0]) < 0.105)
+            if not front.any():
+                break
+            e = envelope_gap(bvh, hc, P)
+            need = front & np.isfinite(e) & (e < clearance - 0.0005)
+            if not need.any():
+                break
+            hit_any = True
+            ki = np.nonzero(need)[0]
+            U = P[ki] - hc
+            U /= np.maximum(np.linalg.norm(U, axis=1, keepdims=True), 1e-9)
+            Dk = U * np.minimum(clearance - e[ki], max_push)[:, None]
+            kd = KDTree(len(ki))
+            for k, i in enumerate(ki):
+                kd.insert(Vector(P[i]), k)
+            kd.balance()
+            D = np.zeros_like(P)
+            for j in range(len(P)):
+                nb = kd.find_range(Vector(P[j]), 3 * sigma)
+                if nb:
+                    k = np.array([n[1] for n in nb])
+                    w = np.exp(-0.5 * (np.array([n[2] for n in nb]) / sigma) ** 2)
+                    D[j] = (Dk[k] * w[:, None]).sum(0) / w.sum() * w.max()
+            _move_each(o, c, D)
+        if hit_any:
+            moved += int(len(c))
+    return moved
+
+
+def _follow(k, items, P0s, d0, near=0.015):
+    """displacement of the bigger, already fitted accessory group this small one rests on (None if it rests on hair)"""
+    Q = P0s[k]
+    best = None
+    for j in range(k):
+        if len(items[j][1]) <= len(items[k][1]):
+            continue
+        A = P0s[j]
+        lo, hi = Q.min(0) - near, Q.max(0) + near
+        sel = np.all((A >= lo) & (A <= hi), axis=1)
+        if not sel.any():
+            continue
+        Asel = A[sel]
+        dd = np.linalg.norm(Q[:, None, :] - Asel[None, :, :], axis=2)
+        dmin = float(dd.min())
+        if dmin < near and (best is None or dmin < best[0]):
+            best = (dmin, j, np.nonzero(sel)[0][np.unique(dd.argmin(1))])
+    if best is None:
+        return None
+    dmin, j, idx = best
+    dh = np.nanmedian(d0) if np.isfinite(d0).any() else np.inf
+    if not dh > dmin + 0.003:
+        return None
+    o_, g_ = items[j][0], items[j][1]
+    return (world_points(o_)[g_][idx] - P0s[j][idx]).mean(0)
 
 
 def contact_field(obj, g, P, hc, d0, e, touch, max_move, sigma=0.012):
@@ -940,7 +1261,7 @@ def hat_clusters(acc_objs, hc, head_z, link=0.02, min_cover=0.25):
                 eyew[o][g] = True
     for cl in _clusters(acc_objs, link):
         cl = [(o, c) for o, c in cl if not eyew[o][c].all()]
-        if not cl:
+        if not cl or sum(len(c) for _, c in cl) < 200:
             continue
         b = bvh_of([(o, _mask_of(o, cl)) for o in {o for o, _ in cl}])
         if b is None:
@@ -966,7 +1287,7 @@ def _dome(n):
     return np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)
 
 
-def seat_hat(cl, env, hc, iters=10, max_move=0.05, tol=0.010):
+def seat_hat(cl, env, hc, iters=10, max_move=0.05, tol=0.010, grow=None):
     """Whole hat / hood / veil cluster: ONE similarity (scale about the head centre + translation) so that its inner
     surface sits on Barbara's hair. Rays from the head centre: gap = (first hit of the hat) - (outer hair). The
     donor's hair is cut away under hats, so there is no contact to copy (Cyno's hood sank into her hair, Qiqi's hat
@@ -981,6 +1302,8 @@ def seat_hat(cl, env, hc, iters=10, max_move=0.05, tol=0.010):
     objs = list({o for o, _ in cl})
     hood = is_hood(bvh_of([(o, _mask_of(o, cl)) for o in objs]), hc)
     smin, smax = (0.8, 1.35) if hood else (0.85, 1.12)
+    if grow is not None and not hood:
+        smax = min(smax, grow)
     T, S, gap = np.zeros(3), 1.0, None
     for _ in range(iters):
         b = bvh_of([(o, _mask_of(o, cl)) for o in objs])
@@ -1090,7 +1413,54 @@ def hood_back(cl, hair, hc, head_z, max_back=0.06):
     return dict(share=[round(x, 2) for x in sh0], back_mm=round(best[1] * 1000), share_after=[round(x, 2) for x in best[2]])
 
 
-def tuck_hair(hair, hats, hc, head_z, max_pull=0.16, smooth=6, min_dz=-9.0):
+def tails_front(acc_objs, hair, hc, head_z, tie_dz=0.0, clearance=0.006, sigma=0.03, reach=0.16, skip=None):
+    """A veil's side panels hanging over her pigtails: the panels go BEHIND them (+y), as the donor's own hair hangs
+    in front of them (Nilou: "poor twintails" - they were tucked away under the veil). Accessory vertices below the
+    pigtail ties that lie in front of / inside a pigtail are pushed back past it; neighbours follow (Gaussian)."""
+    from mathutils.kdtree import KDTree
+    H = world_points(hair)
+    tail = np.abs(H[:, 0] - hc[0]) > TAIL_X - 0.01
+    b = bvh_of([(hair, tail)])
+    if b is None:
+        return None
+    zt = hc[2] + tie_dz
+    st = {}
+    for o in acc_objs:
+        P = world_points(o)
+        sel_ = (np.abs(P[:, 0] - hc[0]) > 0.06) & (P[:, 2] < zt) & (P[:, 1] > hc[1] - 0.01)
+        if skip is not None and o in skip and len(skip[o]) == len(P):
+            sel_ &= ~np.asarray(skip[o], bool)          # bands wrapped round the pigtails stay on them
+        cand = np.nonzero(sel_)[0]
+        ki, amt = [], []
+        for i in cand:
+            d = exit_distance(b, P[i], (0.0, 1.0, 0.0), reach)
+            if d is not None:
+                ki.append(i)
+                amt.append(d + clearance)
+        if not ki:
+            continue
+        ki, amt = np.array(ki), np.array(amt)
+        kd = KDTree(len(ki))
+        for k, i in enumerate(ki):
+            kd.insert(Vector(P[i]), k)
+        kd.balance()
+        area = np.nonzero((P[:, 2] < zt + 2 * sigma) & (P[:, 1] > hc[1] - 0.03))[0]
+        D = np.zeros((len(area), 3))
+        for j, i in enumerate(area):
+            nb = kd.find_range(Vector(P[i]), 3 * sigma)
+            if not nb:
+                continue
+            k = np.array([n[1] for n in nb])
+            w = np.exp(-0.5 * (np.array([n[2] for n in nb]) / sigma) ** 2)
+            D[j, 1] = (amt[k] * w).sum() / w.sum() * w.max()
+        mv = D[:, 1] > 1e-5
+        if mv.any():
+            _move_each(o, area[mv], D[mv])
+        st[o.name] = dict(behind=int(len(ki)), moved=int(mv.sum()), max_mm=round(float(amt.max()) * 1000, 1))
+    return st
+
+
+def tuck_hair(hair, hats, hc, head_z, max_pull=0.16, smooth=6, min_dz=-9.0, tail_pull=0.012, hood=None):
     """Barbara's hair (pigtail tops, bows) poking through a hat or hood: hair vertices that lie beyond the hat seen
     from the head centre are pulled back inside it ("hair clipping through hood" - Sayu). The pull is spread over
     the hair mesh so strands bend instead of tearing. A hood that only cuts through part of a pigtail leaves that
@@ -1103,13 +1473,21 @@ def tuck_hair(hair, hats, hc, head_z, max_pull=0.16, smooth=6, min_dz=-9.0):
     if not need.any():
         return dict(pulled=0)
     share = _side_share(P, hc, need, head_z)
-    if is_hood(b, hc):
+    if (is_hood(b, hc) if hood is None else hood):
         for s, sh in zip((1, -1), share):
             if 0.0 < sh < 0.6:
                 need[((P[:, 0] - hc[0]) * s > TAIL_X - 0.02) & (need > 0.012)] = 0.0
     else:
         # per character: a strap or ribbon passing a pigtail must not dent it (Emilie)
         need[P[:, 2] < hc[2] + min_dz] = 0.0
+        # a hat is no hood: her pigtails hang out from under it in their own shape, only small pokes through the
+        # brim are tucked. Pulled up to 16 cm towards the head they were squashed ("please, return twintails to old
+        # shape" - Klee; "Oh no, Yanfei twin tails"). Above the hair-tie (hc.z + 0.055) allow slightly more tuck
+        # so the tie ribbon doesn't poke through a small cap (Klee).
+        tl = (np.abs(P[:, 0] - hc[0]) > TAIL_X - 0.02) & (P[:, 2] < hc[2] + 0.055)
+        need[tl] = np.minimum(need[tl], tail_pull)
+        tl_hi = (np.abs(P[:, 0] - hc[0]) > TAIL_X - 0.02) & (P[:, 2] >= hc[2] + 0.055)
+        need[tl_hi] = np.minimum(need[tl_hi], max(tail_pull, 0.028))
     need = np.minimum(need, max_pull)
     ev = np.empty(len(me.edges) * 2, np.int64)
     me.edges.foreach_get('vertices', ev)
@@ -1128,7 +1506,7 @@ def tuck_hair(hair, hats, hc, head_z, max_pull=0.16, smooth=6, min_dz=-9.0):
                 share=[round(x, 2) for x in share])
 
 
-def _tube(Q, z0, z1, dz=0.006):
+def _tube(Q, z0, z1, dz=0.006, pct=90):
     """smooth centre line and radius of a lock / pigtail between two heights: (z grid, centres, radii)"""
     zs = np.arange(z0, z1 + dz, dz)
     C, R = np.full((len(zs), 2), np.nan), np.full(len(zs), np.nan)
@@ -1136,7 +1514,7 @@ def _tube(Q, z0, z1, dz=0.006):
         S = Q[np.abs(Q[:, 2] - z) < 0.012]
         if len(S) >= 6:
             C[i] = (np.percentile(S[:, :2], 4, 0) + np.percentile(S[:, :2], 96, 0)) / 2
-            R[i] = np.percentile(np.linalg.norm(S[:, :2] - C[i], axis=1), 90)
+            R[i] = np.percentile(np.linalg.norm(S[:, :2] - C[i], axis=1), pct)
     ok = np.isfinite(R)
     if ok.sum() < 3:
         return None
@@ -1165,7 +1543,7 @@ def wrap_ties(objs, lock_pts, hair, hc, head_z, z_top, shift):
             zl, zh = P[idx, 2].min(), P[idx, 2].max()
             lk = lock_pts[(lock_pts[:, 0] * s > 0.02) & (lock_pts[:, 0] * s < 0.16) & (lock_pts[:, 1] < 0.03)]
             tl = H[((H[:, 0] - hc[0]) * s > 0.1) & (H[:, 2] > head_z - 0.07)]
-            A, B = _tube(lk, zl - 0.02, zh + 0.02), _tube(tl, zl + shift - 0.02, zh + shift + 0.02)
+            A, B = _tube(lk, zl - 0.02, zh + 0.02), _tube(tl, zl + shift - 0.02, zh + shift + 0.02, pct=92)
             if A is None or B is None:
                 continue
             f = lambda T_, z: (np.stack([np.interp(z, T_[0], T_[1][:, j]) for j in (0, 1)], 1), np.interp(z, T_[0], T_[2]))
@@ -1174,8 +1552,33 @@ def wrap_ties(objs, lock_pts, hair, hc, head_z, z_top, shift):
             d = P[idx, :2] - ca
             r = np.linalg.norm(d, axis=1)
             u = d / np.maximum(r, 1e-6)[:, None]
-            out = np.clip(r - ra, 0.0, 0.006)
-            new[idx, :2] = cb + u * (rb + 0.003 + out)[:, None]
+            out = np.clip(r - ra, 0.0, 0.005)
+            # directional outer radius of Barbara's drill curl at each vertex's angle & height (instead of one giant
+            # pct=100 circle that stuck out horizontally like antennae while still clearing every curl ridge)
+            tmask = ((H[:, 0] - hc[0]) * s > 0.09) & (H[:, 2] > head_z - 0.09)
+            tbvh = bvh_of([(hair, tmask)])
+            rdir = rb.copy()
+            if tbvh is not None:
+                for k_ in range(len(idx)):
+                    c3 = np.array([cb[k_, 0], cb[k_, 1], P[idx[k_], 2] + shift])
+                    u3 = np.array([u[k_, 0], u[k_, 1], 0.0])
+                    hit = tbvh.ray_cast(Vector(c3 + u3 * 0.16), Vector(-u3), 0.16)
+                    if hit[0] is not None:
+                        rdir[k_] = max(0.015, float(np.linalg.norm(np.array(hit[0])[:2] - cb[k_])))
+                # gently smooth directional radius along neighbours so the band doesn't kink
+                from mathutils.kdtree import KDTree
+                kd = KDTree(len(idx))
+                for k_ in range(len(idx)):
+                    kd.insert(Vector(P[idx[k_]]), k_)
+                kd.balance()
+                rs = rdir.copy()
+                for k_ in range(len(idx)):
+                    nb = kd.find_range(Vector(P[idx[k_]]), 0.018)
+                    if nb:
+                        ii = [n[1] for n in nb]
+                        rs[k_] = max(rdir[k_], float(np.percentile(rdir[ii], 75)))
+                rdir = rs
+            new[idx, :2] = cb + u * (rdir + 0.0025 + out)[:, None]
             new[idx, 2] = P[idx, 2] + shift
             n += len(idx)
             done.setdefault(o, np.zeros(len(P), bool))[idx] = True
@@ -1241,8 +1644,14 @@ def hood_down(cl, body_bvh, neck, angle=150.0, thick=0.35):
 
 
 def face_group(P, hc, head_z):
-    """glasses, eye patches, face masks: in front of the face, between chin and brows"""
-    return (P[:, 1] < hc[1] - 0.015).mean() > 0.5 and P[:, 2].max() < head_z + 0.135 and P[:, 2].min() > head_z - 0.06
+    """glasses, eye patches, face masks: in front of the face, between chin and brows - or mostly in front of the
+    face at eye height (Beidou's patch runs on up over her forehead to the hairline)"""
+    front = (P[:, 1] < hc[1] - 0.015).mean()
+    if P[:, 2].min() <= head_z - 0.06:
+        return False
+    return ((front > 0.5 and P[:, 2].max() < head_z + 0.135)
+            or (front > 0.6 and np.median(P[:, 2]) < hc[2] + 0.02)
+            or (front > 0.5 and P[:, 2].min() < head_z + 0.055 and P[:, 2].max() < head_z + 0.18 and len(P) < 350))
 
 
 def align_to_eyes(o, g, eye_from, eye_to, ratio):
@@ -1265,6 +1674,338 @@ def rigid_front(o, g, env, hc, d0, min_gap=0.002):
     t = float(np.clip(min(want, 0.02) - np.percentile(e[ok], 15), -0.03, 0.03))
     _move(o, g, np.array([0.0, -t, 0.0]))
     return t
+
+
+def add_eyepatch_straps(acc_objs, face, hc, head_z, width=0.0052, thick=0.0016, clear=0.0020):
+    """Synthesise sleek surface-hugging eyepatch straps (diagonal forehead strap + outer temple strap) for eyepatches
+    whose donor model had none (Fischl, Fischl (Highness)). Uses the eyepatch's own mesh, material, darkest cloth UV,
+    vertex colour, and Bip001 Head weighting so shading, outlines, and rigging match natively."""
+    import bmesh
+    fb = bvh_of([(face, None)])
+    if fb is None:
+        return None
+    # Locate the fitted eyepatch group
+    target = None
+    for o in acc_objs:
+        P = world_points(o)
+        for g in groups(o):
+            Q = P[g]
+            if face_group(Q, hc, head_z) and Q[:, 2].min() < head_z + 0.08 and Q[:, 1].mean() < hc[1] - 0.015:
+                if target is None or len(g) > len(target[1]):
+                    target = (o, g)
+    if target is None:
+        return None
+    o, g = target
+    me = o.data
+    P = world_points(o)
+    Q = P[g]
+    side = 1.0 if float(Q[:, 0].mean()) >= hc[0] else -1.0
+    # Sample eyepatch material index, darkest non-black cloth UV, and median Col
+    gset = set(int(i) for i in g)
+    vcol = _vertex_colours(o)
+    uv0_l = me.uv_layers['UV0'].data if 'UV0' in me.uv_layers else None
+    uv1_l = me.uv_layers['UV1'].data if 'UV1' in me.uv_layers else None
+    ca = me.color_attributes.get('Col')
+    mat_counts = {}
+    uv_cands = []
+    cols = []
+    for p in me.polygons:
+        if any(v in gset for v in p.vertices):
+            mat_counts[p.material_index] = mat_counts.get(p.material_index, 0) + 1
+            for l in p.loop_indices:
+                v = me.loops[l].vertex_index
+                if ca is not None:
+                    cols.append(list(ca.data[l].color))
+                rgb = vcol[v]
+                if uv0_l is not None and not np.isnan(rgb[0]) and float(rgb.sum()) > 0.15:
+                    uv_cands.append((float(rgb.sum()), uv0_l[l].uv[:], uv1_l[l].uv[:] if uv1_l else (0.0, 0.0)))
+    mat_idx = max(mat_counts, key=mat_counts.get) if mat_counts else 0
+    if uv_cands:
+        uv_cands.sort(key=lambda x: x[0])
+        uv0_val, uv1_val = uv_cands[0][1], uv_cands[0][2]
+    else:
+        uv0_val, uv1_val = (0.5, 0.5), (0.0, 0.0)
+    col_val = tuple(float(x) for x in np.median(cols, 0)) if cols else (1.0, 0.22, 0.22, 0.25)
+
+    # Skull center in XY (halfway between nose and back of face) for clean wrap-around raycasts
+    FP = world_points(face)
+    sc = np.array([float(hc[0]), float(0.5 * (FP[:, 1].min() + FP[:, 1].max()) + 0.032), float(head_z + 0.065)])
+    # Anchor corners directly on the fitted eyepatch
+    p_center = Q.mean(0)
+    i_in = int(np.argmax(-side * Q[:, 0] + 0.45 * Q[:, 2]))
+    i_out = int(np.argmax(side * Q[:, 0] + 0.20 * Q[:, 2]))
+    p_in_edge = Q[i_in].copy()
+    p_out_edge = Q[i_out].copy()
+    # Start 4 mm tucked behind the patch rim so there is zero gap
+    u_in = p_center - p_in_edge
+    u_in /= max(np.linalg.norm(u_in), 1e-6)
+    p_in_start = p_in_edge + u_in * 0.004 + np.array([0.0, 0.001, 0.0])
+    u_out = p_center - p_out_edge
+    u_out /= max(np.linalg.norm(u_out), 1e-6)
+    p_out_start = p_out_edge + u_out * 0.004 + np.array([0.0, 0.001, 0.0])
+
+    def ray_face(ang, z, fallback_r):
+        p0 = np.array([sc[0], sc[1], z])
+        d = np.array([np.sin(ang), -np.cos(ang), 0.0])
+        h = fb.ray_cast(Vector(p0 + d * 0.30), Vector(-d), 0.30)
+        if h[0] is not None:
+            r = float(np.linalg.norm(np.array(h[0])[:2] - sc[:2]))
+            return p0 + d * (r + clear), d, r
+        return p0 + d * (fallback_r + clear), d, fallback_r
+
+    def build_branch(p_start, p_edge, ang_end, z_end, n_steps=20, tuck_after=0.78):
+        ang0 = float(np.arctan2(p_edge[0] - sc[0], -(p_edge[1] - sc[1])))
+        z0 = float(p_edge[2])
+        r0 = float(np.linalg.norm(p_edge[:2] - sc[:2]))
+        pts, norms = [p_start], []
+        d_start = np.array([p_start[0] - sc[0], p_start[1] - sc[1], 0.0])
+        d_start /= max(np.linalg.norm(d_start), 1e-6)
+        norms.append(d_start)
+        last_r = r0
+        for k in range(n_steps + 1):
+            t = k / n_steps
+            ang = ang0 + (ang_end - ang0) * t
+            z = z0 + (z_end - z0) * t
+            pt, d, r_hit = ray_face(ang, z, last_r)
+            last_r = r_hit
+            # Blend seamlessly from the exact patch edge over the first 20%
+            if t < 0.20:
+                w = t / 0.20
+                w = w * w * (3.0 - 2.0 * w)
+                pt_edge = p_edge + (pt - p_edge) * w
+                # Never dip behind face surface
+                r_cur = float(np.linalg.norm(pt_edge[:2] - sc[:2]))
+                if r_cur < r_hit + clear * 0.8:
+                    pt_edge[:2] = sc[:2] + d[:2] * (r_hit + clear * 0.8)
+                pt = pt_edge
+            # Gently tuck the hidden tail slightly inward inside hair/skull at the far end
+            if t > tuck_after:
+                tw = (t - tuck_after) / (1.0 - tuck_after)
+                pt = pt - d * (0.004 * tw * tw)
+            pts.append(pt)
+            norms.append(d)
+        # Smooth interior points slightly so ear/cheek transitions have zero kink
+        pts = np.array(pts)
+        norms = np.array(norms)
+        for _ in range(2):
+            sm = pts.copy()
+            sm[2:-1] = 0.25 * pts[1:-2] + 0.5 * pts[2:-1] + 0.25 * pts[3:]
+            # Keep every interior point above face surface
+            for k in range(2, len(sm) - 1):
+                if k / len(sm) <= tuck_after:
+                    p0 = np.array([sc[0], sc[1], sm[k, 2]])
+                    d = np.array([sm[k, 0] - sc[0], sm[k, 1] - sc[1], 0.0])
+                    dn = np.linalg.norm(d)
+                    if dn > 1e-6:
+                        d /= dn
+                        h = fb.ray_cast(Vector(p0 + d * 0.30), Vector(-d), 0.30)
+                        if h[0] is not None:
+                            rf = float(np.linalg.norm(np.array(h[0])[:2] - sc[:2]))
+                            if dn < rf + clear:
+                                sm[k, :2] = sc[:2] + d[:2] * (rf + clear)
+            pts = sm
+        return pts, norms
+
+    # Branch 1: diagonal across forehead from inner corner to opposite temple under bangs
+    b1_pts, b1_n = build_branch(p_in_start, p_in_edge, -side * np.radians(60.0), head_z + 0.130, n_steps=20, tuck_after=0.75)
+    # Branch 2: outer corner back across temple above the ear into side hair
+    b2_pts, b2_n = build_branch(p_out_start, p_out_edge, side * np.radians(96.0), head_z + 0.072, n_steps=20, tuck_after=0.65)
+
+    inv_mw = o.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv0_bm = bm.loops.layers.uv.get('UV0')
+    uv1_bm = bm.loops.layers.uv.get('UV1')
+    col_bm = bm.loops.layers.byte_color.get('Col') if hasattr(bm.loops.layers, 'byte_color') else None
+    if col_bm is None and hasattr(bm.loops.layers, 'color'):
+        col_bm = bm.loops.layers.color.get('Col')
+
+    new_verts_idx_start = len(bm.verts)
+    new_faces = []
+    hw = width * 0.5
+    ht = thick * 0.5
+
+    for pts, norms in ((b1_pts, b1_n), (b2_pts, b2_n)):
+        rings = []
+        for k in range(len(pts)):
+            if k == 0:
+                tang = pts[1] - pts[0]
+            elif k == len(pts) - 1:
+                tang = pts[-1] - pts[-2]
+            else:
+                tang = pts[k + 1] - pts[k - 1]
+            tang = tang / max(np.linalg.norm(tang), 1e-6)
+            out_n = norms[k]
+            out_n = out_n - tang * float(np.dot(out_n, tang))
+            out_n /= max(np.linalg.norm(out_n), 1e-6)
+            binorm = np.cross(out_n, tang)
+            binorm /= max(np.linalg.norm(binorm), 1e-6)
+            c = pts[k]
+            # 4-corner solid ribbon cross-section: outer-top, outer-bot, inner-bot, inner-top
+            cs = [c + out_n * ht + binorm * hw,
+                  c + out_n * ht - binorm * hw,
+                  c - out_n * ht - binorm * hw,
+                  c - out_n * ht + binorm * hw]
+            rings.append([bm.verts.new(inv_mw @ Vector(v)) for v in cs])
+        for k in range(len(rings) - 1):
+            r0, r1 = rings[k], rings[k + 1]
+            for s_ in range(4):
+                sn = (s_ + 1) % 4
+                f = bm.faces.new((r0[s_], r0[sn], r1[sn], r1[s_]))
+                f.material_index = mat_idx
+                f.smooth = True
+                new_faces.append(f)
+        for end_r in (rings[0], rings[-1][::-1]):
+            f = bm.faces.new(end_r)
+            f.material_index = mat_idx
+            f.smooth = False
+            new_faces.append(f)
+
+    bmesh.ops.recalc_face_normals(bm, faces=new_faces)
+    for f in new_faces:
+        for l in f.loops:
+            if uv0_bm is not None:
+                l[uv0_bm].uv = uv0_val
+            if uv1_bm is not None:
+                l[uv1_bm].uv = uv1_val
+            if col_bm is not None:
+                l[col_bm] = col_val
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    # Weight all new strap vertices 100% to Bip001 Head
+    vg = o.vertex_groups.get('Bip001 Head') or o.vertex_groups.new(name='Bip001 Head')
+    new_ids = list(range(new_verts_idx_start, len(me.vertices)))
+    if new_ids:
+        vg.add(new_ids, 1.0, 'REPLACE')
+    return dict(obj=o.name, verts=len(new_ids), mat=mat_idx, uv0=[round(x, 4) for x in uv0_val])
+
+
+def face_piece(o, g, face_bvh, hc, d0, contact=0.012, clearance=0.0025, sigma=0.008, face_pts=None, bang_bvh=None):
+    """one-sided face piece (eye patch, monocle) already aligned to her eyes: one translation along the mean radial
+    direction so its part that touched the donor's face keeps its median gap to her face; then what still lies inside
+    her face / eyelashes (another face curvature, including sharp eyelash tips poking through triangle interiors) is
+    pushed out, its neighbours following (Gaussian) - only ever outward, so it never dents into the eye."""
+    from mathutils.kdtree import KDTree
+    P = world_points(o)[g]
+    wide_patch = bool(P[:, 2].max() > hc[2] + 0.065)
+    e = envelope_gap(face_bvh, hc, P)
+    ok = np.isfinite(e) & np.isfinite(d0)
+    touch = ok & (np.abs(d0) < contact)
+    if touch.sum() < max(3, 0.08 * len(g)):
+        touch = ok & (np.abs(d0) < 0.035)
+    if touch.sum() < max(3, 0.08 * len(g)):
+        if wide_patch and np.isfinite(e).sum() >= 3:
+            touch = np.isfinite(e)
+            d0 = np.full(len(P), clearance)
+        else:
+            return None
+    # Tall-lady wide diagonal eyepatch (Beidou: top reaches z > hc.z + 0.065) covers a narrower eye than Barbara's
+    # bigger Girl eye: scale 1.12 about the eye cup and nudge slightly inward/down so Barbara's eye is 100% covered
+    if wide_patch:
+        side_ = 1.0 if float(P[:, 0].mean()) >= hc[0] else -1.0
+        cup = P[P[:, 2] < hc[2] + 0.03]
+        cen = cup.mean(0) if len(cup) else P.mean(0)
+        _move_each(o, g, (P - cen) * 0.12 + np.array([-side_ * 0.003, 0.0, -0.002]))
+        P = world_points(o)[g]
+        e = envelope_gap(face_bvh, hc, P)
+        touch = np.isfinite(e) & (touch if len(touch) == len(P) else True)
+    u = P.mean(0) - hc
+    u /= max(np.linalg.norm(u), 1e-9)
+    t = float(np.clip(np.median(np.maximum(d0[touch], clearance) - e[touch]), -0.035, 0.03))
+    _move(o, g, u * t)
+    gm = np.zeros(len(o.data.vertices), bool)
+    gm[g] = True
+    # Wide diagonal eyepatch (Beidou): tuck cleanly UNDER Barbara's bangs (between face + 2.5 mm and bangs - 4 mm)
+    if wide_patch and bang_bvh is not None:
+        for _ in range(3):
+            P = world_points(o)[g]
+            ef = envelope_gap(face_bvh, hc, P)
+            eh = envelope_gap(bang_bvh, hc, P)
+            R = np.linalg.norm(P - hc, axis=1)
+            U = (P - hc) / np.maximum(R, 1e-9)[:, None]
+            # Where bangs lie along this ray and the patch pokes closer than 4 mm behind outer bangs, pull it under
+            # the bangs (never closer than clearance + 0.5 mm to her face/forehead skin)
+            over = np.isfinite(eh) & (eh > -0.004)
+            if not over.any():
+                break
+            want_pull = np.where(over, eh + 0.0045, 0.0)
+            # Don't push inside face skin (where face exists along this ray)
+            max_safe = np.where(np.isfinite(ef), np.maximum(0.0, ef - (clearance + 0.0005)), 0.035)
+            pull = np.minimum(want_pull, np.minimum(max_safe, 0.035))
+            # Smooth pull slightly onto adjacent patch vertices so the cloth folds smoothly under bangs
+            ki = np.nonzero(pull > 1e-4)[0]
+            if not len(ki):
+                break
+            kd_b = KDTree(len(ki))
+            for k_, i_ in enumerate(ki):
+                kd_b.insert(Vector(P[i_]), k_)
+            kd_b.balance()
+            D_in = np.zeros_like(P)
+            for j_ in range(len(P)):
+                nb = kd_b.find_range(Vector(P[j_]), 0.025)
+                if nb:
+                    ks = np.array([n[1] for n in nb])
+                    ws = np.exp(-0.5 * (np.array([n[2] for n in nb]) / 0.010) ** 2)
+                    p_val = float((pull[ki[ks]] * ws).sum() / ws.sum() * ws.max())
+                    if np.isfinite(ef[j_]):
+                        p_val = min(p_val, max(0.0, float(ef[j_]) - (clearance + 0.0005)))
+                    D_in[j_] = -U[j_] * p_val
+            # Ensure every over-bang vertex moves at least its safe required pull
+            for i_ in ki:
+                if np.linalg.norm(D_in[i_]) < pull[i_]:
+                    D_in[i_] = -U[i_] * pull[i_]
+            _move_each(o, g, D_in)
+    pushed = 0.0
+    for _ in range(4):
+        P = world_points(o)[g]
+        e = envelope_gap(face_bvh, hc, P)
+        # Reverse check: face / eyelash vertices poking through an interior triangle of the eyepatch
+        if face_pts is not None and len(face_pts):
+            lo, hi = P.min(0) - 0.012, P.max(0) + 0.012
+            sel_f = np.all((face_pts >= lo) & (face_pts <= hi), axis=1)
+            if sel_f.any():
+                ep_bvh = bvh_of([(o, gm)])
+                if ep_bvh is not None:
+                    kd_p = KDTree(len(P))
+                    for k_, p_ in enumerate(P):
+                        kd_p.insert(Vector(p_), k_)
+                    kd_p.balance()
+                    for q_ in face_pts[sel_f]:
+                        vq = q_ - hc
+                        rq = float(np.linalg.norm(vq))
+                        if rq < 0.02:
+                            continue
+                        uq = vq / rq
+                        hit = ep_bvh.ray_cast(Vector(hc + uq * 0.02), Vector(uq), 0.35)
+                        if hit[0] is not None:
+                            r_ep = 0.02 + hit[3]
+                            gap_q = r_ep - rq
+                            if gap_q < clearance - 0.0003:
+                                for _, j_, _ in kd_p.find_n(hit[0], 4):
+                                    if not np.isfinite(e[j_]) or gap_q < e[j_]:
+                                        e[j_] = gap_q
+        need = np.isfinite(e) & (e < clearance - 0.0003)
+        if not need.any():
+            break
+        ki = np.nonzero(need)[0]
+        U = P[ki] - hc
+        U /= np.maximum(np.linalg.norm(U, axis=1, keepdims=True), 1e-9)
+        Dk = U * np.minimum(clearance - e[ki], 0.03)[:, None]
+        kd = KDTree(len(ki))
+        for k, i in enumerate(ki):
+            kd.insert(Vector(P[i]), k)
+        kd.balance()
+        D = np.zeros_like(P)
+        for j in range(len(P)):
+            nb = kd.find_range(Vector(P[j]), 3 * sigma)
+            if nb:
+                k = np.array([n[1] for n in nb])
+                w = np.exp(-0.5 * (np.array([n[2] for n in nb]) / sigma) ** 2)
+                D[j] = (Dk[k] * w[:, None]).sum(0) / w.sum() * w.max()
+        _move_each(o, g, D)
+        pushed = max(pushed, float(np.linalg.norm(Dk, axis=1).max()))
+    return int(touch.sum()), [round(t * 1000, 1), round(pushed * 1000, 1)]
 
 
 def _clusters(objs, link):
@@ -1301,9 +2042,10 @@ def _clusters(objs, link):
     return [[items[k] for k in v] for v in out.values()]
 
 
-def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None):
-    """Pieces that were tied to the donor's removed hair: hair ties on locks below the head, and clusters floating
-    more than 2 cm from everything on Barbara (a ponytail holder without ponytail). Returns verts to delete."""
+def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None, hair_bvh=None, hc=None):
+    """Pieces that were tied to the donor's removed hair: hair ties on locks below the head, tiny orphaned nape
+    remnants below her hair (Ganyu (Yu)'s bun-tail diamond), and clusters floating more than 2 cm from everything on
+    Barbara (a ponytail holder without ponytail). Returns verts to delete."""
     kill = {o: np.zeros(len(o.data.vertices), bool) for o in acc_objs}
     info = []
     for cl in _clusters(acc_objs, 0.012):
@@ -1314,6 +2056,16 @@ def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None):
             for o, c in cl:
                 kill[o][c] = True
             info.append(('tie', int(sum(len(c) for _, c in cl)), round(float(z - head_z), 3)))
+            continue
+        # tiny detached piece sitting behind the nape below her back hair (orphaned hair-bun tassel on bare neck)
+        if hair_bvh is not None and hc is not None and sum(len(c) for _, c in cl) < 50 and z < head_z:
+            pts = np.vstack([world_points(o)[c] for o, c in cl])
+            if pts[:, 1].min() > hc[1] + 0.04 and abs(pts[:, 0].mean() - hc[0]) < 0.035:
+                dh = min((hair_bvh.find_nearest(Vector(q), 0.1)[3] for q in pts if hair_bvh.find_nearest(Vector(q), 0.1)[0] is not None), default=9.0)
+                if dh > 0.015:
+                    for o, c in cl:
+                        kill[o][c] = True
+                    info.append(('nape_remnant', int(len(pts)), round(float(dh), 3)))
     for cl in _clusters(acc_objs, 0.025):
         if all(kill[o][c].all() for o, c in cl):
             continue

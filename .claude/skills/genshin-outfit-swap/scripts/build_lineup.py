@@ -730,15 +730,34 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
                 g_.add(idx_, 1.0, 'REPLACE')
             continue
         if display not in NO_SEAT:
-            st['seat'].append(dict(cover=round(cover, 2), **(headacc.seat_hat(cl, hb, hc) or {}),
+            # a kid's hat is already at her head size (k): seating never makes it bigger - her fuller hair pushed
+            # Dori's to x1.12, Diona's to x1.06 ("kid hats are still oversized"); the hair under it is tucked instead
+            # ... nor a small hat (under a quarter of the head: Furina's tilted top hat grew x1.06)
+            kid = bool(BODYFIT) and BODYFIT['types'].get(display) == 'Loli'
+            st['seat'].append(dict(cover=round(cover, 2), **(headacc.seat_hat(cl, hb, hc, grow=1.0 if kid or cover < 0.25 else None) or {}),
                                    back=headacc.hood_back(cl, hair, hc, BJ[HEAD].z)))
         if display in HAT_POSE:
             headacc.pose_hat(cl, hc, **HAT_POSE[display])
         for o in {o for o, _ in cl}:
             skip[o] = skip.get(o, False) | headacc._mask_of(o, cl)
     st['hood_down'] = down
+    # what eye patches and monocles sit on: her face, eyes, AND eyelashes - eyes & lashes are part of the hair mesh
+    # and stand 5-12 mm in front of the face skin (Chevreuse's iris / Fischl Highness's lashes poked through)
+    fbv = headacc.bvh_of([(face, None)])
+    eyem = _np.zeros(len(HP), bool)
+    for x_ in ('L', 'R'):
+        if f'+EyeBone {x_} A02' in BJ:
+            eyem |= _np.linalg.norm(HP - _np.array(BJ[f'+EyeBone {x_} A02']), axis=1) < 0.035
+    if fbv is not None:
+        for i_ in _np.nonzero(eyem)[0]:
+            eyem[i_] = fbv.find_nearest(Vector(HP[i_]), 0.015)[0] is not None
+    st['eye_verts'] = int(eyem.sum())
+    fpts = _np.vstack([headacc.world_points(face), HP[eyem]]) if eyem.any() else headacc.world_points(face)
+    bang_bvh = headacc.bvh_of([(hair, skull & ~eyem)])
     st['groups'] = headacc.fit_groups(acc_objs, hbn, hc, s * k, BJ[HEAD].z, eyes=eyes, skip=skip,
-                                       rigid=display in RIGID, eyes_rigid=display in RIGID_EYES) if hbn else None
+                                       rigid=display in RIGID, eyes_rigid=display in RIGID_EYES,
+                                       face_bvh=headacc.bvh_of([(face, None), (hair, eyem)]),
+                                       face_pts=fpts, bang_bvh=bang_bvh) if hbn else None
     if eyes is not None:
         st['eyes'] = [_np.round(eyes[1] - eyes[0], 4).tolist(), round(eyes[2], 3)]
     bpy.context.view_layer.update()
@@ -748,7 +767,8 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
     if ties is not None:
         lock = hc + (_np.asarray(ties['lock']) - hc) * k
         st['ties'], tied = headacc.wrap_ties(acc_objs, lock, hair, hc, BJ[HEAD].z, BJ[HEAD].z + ties['z_top'], ties['shift'])
-    kill, st['loose'] = headacc.drop_loose(acc_objs, bb, BJ[HEAD].z, keep=tied, hats=skip)
+    kill, st['loose'] = headacc.drop_loose(acc_objs, bb, BJ[HEAD].z, keep=tied, hats=skip,
+                                           hair_bvh=headacc.bvh_of([(hair, None)]), hc=hc)
     if display in ACC_MOVE:
         dz_, mv_ = ACC_MOVE[display]
         for o in acc_objs:
@@ -766,12 +786,28 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
     if not acc_objs:
         return st
     bpy.context.view_layer.update()
+    if display in EYEPATCH_STRAPS:
+        st['eyepatch_straps'] = headacc.add_eyepatch_straps(acc_objs, face, hc, BJ[HEAD].z)
+        bpy.context.view_layer.update()
+    if display in VEIL_TAILS:
+        st['tails_front'] = headacc.tails_front(acc_objs, hair, hc, BJ[HEAD].z, tie_dz=VEIL_TAILS[display], skip=tied)
+        bpy.context.view_layer.update()
     masks = headacc.hat_masks(acc_objs, hair, BJ[HEAD].z)
     # (the trim above re-indexed the vertices: hats found again)
-    tk = headacc.hat_surfaces(headacc.hat_clusters(acc_objs, hc, BJ[HEAD].z, link=HAT_LINK.get(display, 0.02), min_cover=mc), hc)
+    hcl = headacc.hat_clusters(acc_objs, hc, BJ[HEAD].z, link=HAT_LINK.get(display, 0.02), min_cover=mc)
+    tk = headacc.hat_surfaces(hcl, hc)
     if tk and hats:
-        st['tuck'] = headacc.tuck_hair(hair, tk, hc, BJ[HEAD].z, min_dz=TUCK_ABOVE.get(display, -9.0))
+        st['tuck'] = headacc.tuck_hair(hair, tk, hc, BJ[HEAD].z, min_dz=TUCK_ABOVE.get(display, -9.0),
+                                       hood=False if display in VEIL_TAILS else None)
         bpy.context.view_layer.update()
+        if display not in NO_SEAT:
+            HP2 = headacc.world_points(hair)
+            hb2 = headacc.bvh_of([(hair, _np.abs(HP2[:, 0] - hc[0]) < ACC_HAIR_X), (face, None)])
+            if hb2 is not None:
+                sm = sum(headacc.push_hat_straps(cl_, hb2, hc, BJ[HEAD].z) for cl_, _ in hcl)
+                if sm:
+                    st['hat_straps'] = sm
+                    bpy.context.view_layer.update()
     st['hat_groups'] = [(o.name, int(m.sum())) for o, m in masks]
     if masks:
         tag = f'{safe} - Hat Shadow'
@@ -780,8 +816,10 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
         if opts.get('reuse_tex') == '1' and os.path.exists(lm_p) and os.path.exists(df_p):
             st['hair_shadow'] = load_hair_textures(hair, hair_slot(hair), lm_p, df_p, tag)
         else:
+            # the painted shadow only right under the hat: reaching 10 cm it coloured hair well below a small cap's
+            # edge in a skin-like band ("what is it between hair and hat" - Klee)
             _, st['hair_shadow'] = adapt_hair_textures(hair, hair_slot(hair), None, bvh_from(masks), d, tag,
-                                                       BJ[HEAD].z - 0.02)
+                                                       BJ[HEAD].z - 0.02, reach=0.05)
     return st
 
 
@@ -944,10 +982,134 @@ def map_outlines(o, info):
             info.setdefault('outlines_mapped', []).append((o.name.split('|')[-1].strip(), m.name, om.name))
 
 
+def fix_outlines_alpha_and_color(objs, info, display):
+    """1. Propagate alpha cutout (Use Alpha + Cutoff) from any toon material with transparent cutout pixels to its
+       Outline material (fixes solid black cards behind Lauma's arm leaves and any cutout ribbons/lace).
+       2. Set donor outline colors to the darkened linear average of each Material ID's diffuse pixels for each
+       character (removes neon-red placeholders on Beidou/Dori/Xinyan, pitch-black [0,0,0] on Iansan/Shenhe Dai/
+       Xiangling/Lauma/Ganyu Yu, pure-white [1,1,1] on Furina/Ayaka/Keqing/etc., salmon-on-black on Emilie/Ganyu,
+       and washed-out sRGB-as-linear outlines on GIMI characters). Barbara's own outfits & head/skin stay untouched."""
+    import numpy as _np
+    PAIRS = (('Body', 'Body Outline'), ('Hair', 'Hair Outline'), ('Dress', 'Dress Outline'),
+             ('Dress 2', 'Dress 2 Outline'), ('Other', 'Other Outline'))
+    BANDS = ((0.0, 'Outline Color 1', None), (1.0, 'Outline Color 2', 'Use Material 2'),
+             (0.5, 'Outline Color 3', 'Use Material 3'), (0.3, 'Outline Color 4', 'Use Material 4'),
+             (0.7, 'Outline Color 5', 'Use Material 5'))
+    cents = _np.array([b for b, _, _ in BANDS])
+    done_outl = {}
+    is_barb_own = display in ('Barbara', 'Barbara (Default)', 'Barbara (Summertime)')
+    for o in objs:
+        used = {o.material_slots[p.material_index].material for p in o.data.polygons if p.material_index < len(o.material_slots)}
+        for md in o.modifiers:
+            if md.type != 'NODES' or not md.node_group or 'utline' not in md.node_group.name:
+                continue
+            ids = {it.name: it.identifier for it in md.node_group.interface.items_tree
+                   if it.item_type == 'SOCKET' and it.in_out == 'INPUT' and it.socket_type == 'NodeSocketMaterial'}
+            for ka, kb in PAIRS:
+                if ka not in ids or kb not in ids:
+                    continue
+                ma = getattr(md.properties.inputs, ids[ka]).value
+                mb = getattr(md.properties.inputs, ids[kb]).value
+                if ma is None or mb is None or ma not in used:
+                    continue
+                if 'BarbaraCostumeSummertime' in mb.name or 'Face' in mb.name or not ma.use_nodes or not mb.use_nodes:
+                    continue
+                # Unique key per (outline mat, paired toon mat): if two different toon mats share one outline mat, copy it
+                if mb.name in done_outl and done_outl[mb.name] != ma.name:
+                    mb = mb.copy()
+                    mb.name = f'{mb.name} ({ma.name.split()[-1]})'
+                    getattr(md.properties.inputs, ids[kb]).value = mb
+                elif mb.name in done_outl:
+                    continue
+                done_outl[mb.name] = ma.name
+                dif = next((n.image for n in ma.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'Diffuse' in n.name and 'UV0' in n.name), None) \
+                    or next((n.image for n in ma.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'Diffuse' in n.name), None)
+                lmp = next((n.image for n in ma.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'Lightmap' in n.name and 'UV0' in n.name), None) \
+                    or next((n.image for n in ma.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'Lightmap' in n.name), None)
+                og = next((n for n in mb.node_tree.nodes if n.type == 'GROUP' and 'Outline' in n.name), None)
+                if og is None or dif is None:
+                    continue
+                # --- Part A: alpha-cutout sync ---
+                mg = next((n for n in ma.node_tree.nodes if n.type == 'GROUP' and 'Use Alpha' in n.inputs), None)
+                D = _np.empty(dif.size[0] * dif.size[1] * 4, _np.float32)
+                dif.pixels.foreach_get(D)
+                D = D.reshape(-1, 4)[::4]
+                use_alpha = bool(mg and mg.inputs['Use Alpha'].default_value > 0.5)
+                has_cutout = use_alpha and float((D[:, 3] < 0.5).mean()) > 0.01 and float((D[:, 3] > 0.5).mean()) > 0.05
+                if has_cutout and 'Use Alpha' in og.inputs:
+                    og.inputs['Use Alpha'].default_value = 1.0
+                    if 'Transparency Cutoff' in og.inputs and mg and 'Transparency Cutoff' in mg.inputs:
+                        og.inputs['Transparency Cutoff'].default_value = mg.inputs['Transparency Cutoff'].default_value
+                    od = next((n for n in mb.node_tree.nodes if n.type == 'TEX_IMAGE' and 'Diffuse' in n.name), None)
+                    if od is not None:
+                        od.image = dif
+                        if not og.inputs['Diffuse Alpha'].is_linked:
+                            mb.node_tree.links.new(od.outputs['Alpha'], og.inputs['Diffuse Alpha'])
+                    info.setdefault('outlines_alpha', []).append(mb.name)
+                if is_barb_own:
+                    continue
+                # --- Part B: darkened linear average outline color per material ID ---
+                okp = (D[:, :3].sum(1) > 0.03) & (D[:, 3] > 0.5 if has_cutout else True)
+                if not okp.any():
+                    continue
+                # sRGB -> linear RGB
+                def to_lin(rgb):
+                    rgb = _np.clip(rgb, 0.0, 1.0)
+                    return _np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+                def darken_avg(rgb_srgb):
+                    # Check if this band is exposed skin (keep Barbara's exact skin outline)
+                    h_, s_, v_ = headacc._hsv(rgb_srgb[None, :])
+                    if 5 <= h_[0] <= 38 and 0.08 <= s_[0] <= 0.35 and v_[0] >= 0.78:
+                        return _np.array([0.51, 0.26, 0.24])
+                    lin = to_lin(rgb_srgb) * 0.28
+                    lum = float(0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2])
+                    if lum < 0.025:
+                        # lift near-black cloth gently while preserving its hue
+                        if lum > 1e-4:
+                            lin = lin * (0.025 / lum)
+                        else:
+                            lin = _np.array([0.025, 0.025, 0.03])
+                    elif lum > 0.30:
+                        lin = lin * (0.30 / lum)
+                    return _np.clip(lin, 0.012, 0.45)
+                all_mean = D[okp, :3].mean(0)
+                all_col = darken_avg(all_mean)
+                A = None
+                if lmp is not None and tuple(lmp.size) == tuple(dif.size):
+                    L_ = _np.empty(lmp.size[0] * lmp.size[1] * 4, _np.float32)
+                    lmp.pixels.foreach_get(L_)
+                    A = L_.reshape(-1, 4)[::4, 3]
+                    band = cents[_np.argmin(_np.abs(A[:, None] - cents[None, :]), 1)]
+                else:
+                    band = None
+                if lmp is not None:
+                    olm = next((n for n in mb.node_tree.nodes if n.type == 'TEX_IMAGE' and 'Lightmap' in n.name), None)
+                    if olm is not None:
+                        olm.image = lmp
+                ol_cols = {}
+                for bval, cname, uname in BANDS:
+                    if cname not in og.inputs:
+                        continue
+                    if band is not None:
+                        bm = okp & (band == bval)
+                        if bm.sum() >= 50:
+                            col = darken_avg(D[bm, :3].mean(0))
+                            if uname and uname in og.inputs:
+                                og.inputs[uname].default_value = 1.0
+                        else:
+                            col = all_col
+                    else:
+                        col = all_col
+                    og.inputs[cname].default_value = (float(col[0]), float(col[1]), float(col[2]), 1.0)
+                    ol_cols[cname[-1]] = [round(float(x), 3) for x in col]
+                info.setdefault('outline_avg', {})[mb.name] = ol_cols
+
+
 HAT_POSE = {'Qiqi': dict(scale=0.93, pitch=8.0, move=(0.0, -0.012, -0.032)),
-            'Klee': dict(scale=0.85, pitch=20.0, move=(0.0, -0.005, -0.045)),   # 'hat still toooooo big' (user)
-            'Diona': dict(scale=1.0, pitch=16.0, move=(0.0, -0.01, -0.035)),
-            'Dori': dict(scale=0.95, pitch=8.0, move=(0.0, 0.0, -0.03)),
+            'Klee': dict(scale=0.78, pitch=20.0, move=(0.0, -0.005, -0.04)),    # 'hat still toooooo big', 'still too big' (user)
+            # Diona's cap sits tilted back on her head; tipped forward it showed its whole crown ("heavily oversized")
+            'Diona': dict(scale=0.9, pitch=4.0, move=(0.0, 0.0, -0.03)),
+            'Dori': dict(scale=0.93, pitch=8.0, move=(0.0, 0.0, -0.03)),   # "on front... slightly smaller"
             'Sucrose': dict(scale=0.95, pitch=10.0, move=(0.0, -0.005, -0.02)),
             'Sigewinne': dict(scale=0.95, pitch=4.0, move=(0.0, -0.005, -0.03)),
             'Iansan': dict(scale=0.97, move=(0.0, 0.0, -0.012)),
@@ -955,11 +1117,36 @@ HAT_POSE = {'Qiqi': dict(scale=0.93, pitch=8.0, move=(0.0, -0.012, -0.032)),
             'Nicole': dict(scale=0.92, pitch=4.0, move=(0.0, -0.005, -0.03)),
             'Kirara (Errantry)': dict(scale=0.97, move=(0.0, 0.0, -0.02)),
             'Chevreuse': dict(scale=0.97, move=(0.0, 0.0, -0.018))}
-MIN_COVER = {'Diona': 0.15, 'Sucrose': 0.12, 'Sigewinne': 0.12, 'Clorinde': 0.1}          # caps worn far back cover less of the dome
+MIN_COVER = {'Diona': 0.15, 'Sucrose': 0.12, 'Sigewinne': 0.12, 'Clorinde': 0.1,          # caps worn far back cover less of the dome
+             # small tilted top hats: fitted vertex by vertex as an ornament, the brim bent into her hair and left a
+             # dark gap with hair poking through ("Furina hat got weird missing sides") -> seated whole, hair tucked
+             'Furina': 0.06, 'Furina (Funingna)': 0.06}
 ACC_MOVE = {'Aino': (0.15, (0.0, 0.0, -0.02))}
 HAT_LINK = {'Lisa': 0.10}           # the lantern hangs off the tip of her hat
 NOT_HOOD = {'Charlotte', 'Jahoda', 'Klee', 'Sandrone', 'Lisa', 'Klee (Alternate)', 'Kirara (Errantry)'}   # big caps that reach low at the back
 TUCK_ABOVE = {'Emilie': 0.05}       # hats whose straps / ribbons pass a pigtail
+VEIL_TAILS = {'Nilou': 0.03,        # veils / long back ribbons that go behind her pigtails (height of the ties above hc)
+              'Columbina': 0.03,    # (the wing ornament's long ribbons ran through her pigtails: "white lent clipping")
+              'Emilie': 0.03}       # (her long back black bow tails hang behind her pigtail)
+KEEP_BUN = {'Chiori'}               # the hair bun the kept hairpin goes through stays, in Barbara's hair colour
+RIBBONS_UP = {'Sandrone'}           # ribbons whose start the donor's hair hid: stretched up to the headdress
+EYEPATCH_STRAPS = {'Fischl', 'Fischl (Highness)'}  # Fischl's original models omit eyepatch straps (hidden by her bangs)
+_BHC = []
+
+
+def barb_hair_colour():
+    """Barbara's median hair colour (diffuse at her hair vertices)"""
+    if not _BHC:
+        col = headacc._vertex_colours(TPL_HAIR)
+        sl = hair_slot(TPL_HAIR)
+        vm = _np.zeros(len(TPL_HAIR.data.vertices), bool)
+        for p in TPL_HAIR.data.polygons:
+            if p.material_index == sl:
+                vm[list(p.vertices)] = True
+        c = col[vm]
+        c = c[_np.isfinite(c[:, 0])]
+        _BHC.append(_np.median(c, 0) if len(c) else _np.array([0.85, 0.74, 0.6]))
+    return _BHC[0]
 RIGID = {'Noelle', 'Fischl (Highness)', 'Sangonomiya Kokomi', 'Chiori', 'Zibai', 'Beidou', 'YaoYao', 'Aino'}
 RIGID_EYES = set()
 NO_SEAT = {'Klee'}                  # loose cap hanging off the back of the head: seating it lifts it off
@@ -1001,7 +1188,7 @@ def build_entry(idx, job):
         parents_D = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
         gimi_rig = any(b_.name.startswith('+GIMI') for b_ in arm.data.bones)
         seg_dirs = mesh_hand_dirs([o for o in objs if o.type == 'MESH' and not o.name.startswith(('Face', 'EyeStar'))], D, BJ, info) if gimi_rig else None
-        M, cinfo = build_bone_matrices(D, BJ, parents_D, seg_dirs=seg_dirs, hip_align=True)
+        M, cinfo = build_bone_matrices(D, BJ, parents_D, seg_dirs=seg_dirs, hip_align=opts.get('dbg_nohip') != '1')
         if cinfo.get('hip_align'):
             info['hip_align_mm'] = [round(x * 1000, 1) for x in cinfo['hip_align']]
         info['scale'] = cinfo['scale']
@@ -1015,7 +1202,7 @@ def build_entry(idx, job):
         meshes = [o for o in meshes if o not in skill]
         limb_follow(meshes, D, M, arm, info)
         # coat tails / skirts weighted to the spine but hanging below it follow the hip anchor there (conform.lbs_positions)
-        LOW_ = low_torso(D, M, M['Bip001 Pelvis'])
+        LOW_ = low_torso(D, M, M['Bip001 Pelvis']) if opts.get('dbg_nolow') != '1' else None
         info['low_torso_bones'] = len(LOW_['bones']) if LOW_ else 0
         coll = bpy.data.collections.new(name)
         sc.collection.children.link(coll)
@@ -1071,6 +1258,13 @@ def build_entry(idx, job):
                     vg_.add([int(i) for i in _np.nonzero(am)[0]], 1.0, 'REPLACE')
                     acc_masks[o] = am
             info['head_acc'] = acc_log
+            if job['display'] in KEEP_BUN and acc_masks:
+                bun_ = headacc.keep_bun(hms, acc_masks, D[HEAD])
+                for o_, m_ in bun_.items():
+                    for gname_ in ('bb_headacc', 'bb_bun'):
+                        vg_ = o_.vertex_groups.get(gname_) or o_.vertex_groups.new(name=gname_)
+                        vg_.add([int(i) for i in _np.nonzero(m_)[0]], 1.0, 'REPLACE')
+                info['bun'] = {o_.name: int(m_.sum()) for o_, m_ in bun_.items()}
             if job['display'] in HAIR_SCRAPS and hcol is not None:
                 info['hair_scraps'] = headacc.hair_continuations(hms, hid, tol=0.02, max_n=800 if job['display'] in HAIR_LOCKS else 60,
                                                                  hair_col=hcol, skip=acc_masks, zmin=D['Bip001 Neck'].z - (0.5 if job['display'] in HAIR_LOCKS else 0.1))
@@ -1100,6 +1294,11 @@ def build_entry(idx, job):
                 for o, g in headacc.donor_gaps(list(acc_masks.items()), rest, hc_d).items():
                     at = o.data.attributes.get('bb_accgap') or o.data.attributes.new('bb_accgap', 'FLOAT', 'POINT')
                     at.data.foreach_set('value', _np.where(_np.isfinite(g), g, 9.0).astype(_np.float32))
+                if faces:
+                    # ... and on the donor's FACE alone: eye patches and monocles sit on the face, under the bangs
+                    for o, g in headacc.donor_gaps(list(acc_masks.items()), [(faces[0], None)], hc_d).items():
+                        at = o.data.attributes.get('bb_facegap') or o.data.attributes.new('bb_facegap', 'FLOAT', 'POINT')
+                        at.data.foreach_set('value', _np.where(_np.isfinite(g), g, 9.0).astype(_np.float32))
                 info['donor_face_size'] = [round(float(x), 4) for x in headacc.head_centre(faces[0])[1]] if faces else None
         sref_ = skinfix.face_skin_ref(faces[0]) if faces else None
         for o in meshes:
@@ -1164,6 +1363,13 @@ def build_entry(idx, job):
                 continue
             a = copy_obj(o, f'{name} | Head Accessories' + (f' {len(acc_objs) + 1}' if acc_objs else ''), coll)
             trim(a, am)
+            gb_ = a.vertex_groups.get('bb_bun')
+            if gb_ is not None:
+                # the kept bun in her hair colour
+                bm_ = [any(x.group == gb_.index and x.weight > 0.5 for x in v.groups) for v in a.data.vertices]
+                if any(bm_):
+                    info['bun_colour'] = headacc.recolour_hair(a, bm_, barb_hair_colour(), os.path.join(TEX_DIR, 'bun'),
+                                                               re.sub(r'[^\w\-]+', '_', job['display']))
             headacc.make_rigid_to_head(a)
             acc_objs.append(a)
             if all(am):
@@ -1174,8 +1380,9 @@ def build_entry(idx, job):
             else:
                 trim(o, [not x for x in am])
         for o in outfit:
-            if o.data.attributes.get('bb_accgap') is not None:
-                o.data.attributes.remove(o.data.attributes['bb_accgap'])
+            for an_ in ('bb_accgap', 'bb_facegap'):
+                if o.data.attributes.get(an_) is not None:
+                    o.data.attributes.remove(o.data.attributes[an_])
         if not outfit:
             raise RuntimeError('no outfit geometry left after removing the head')
         info['head_acc_verts'] = sum(len(a.data.vertices) for a in acc_objs)
@@ -1198,7 +1405,7 @@ def build_entry(idx, job):
                 fh4 = _bf4.measure(outfit, loc_r, BODYFIT['F4'], BODYFIT['ZC'])
                 info['fh4'] = {c: _bf3.tab_json(t) for c, t in fh4.items()}
             return info
-        if BODYFIT and BODYFIT.get('V4'):
+        if BODYFIT and BODYFIT.get('V4') and opts.get('dbg_nofit') != '1':
             # body fit v4: spatial (gap-free), symmetric, all-triangle measurement (bodyfit4.py)
             V4, F4, ZC = BODYFIT['V4'], BODYFIT['F4'], BODYFIT['ZC']
             parents_r = {b.name: (b.parent.name if b.parent else None) for b in rig.data.bones}
@@ -1321,8 +1528,16 @@ def build_entry(idx, job):
         head_parts = [hair, face, eye]
         # Barbara's own neck: refit bodies, and same-body outfits whose donor neck didn't survive the head split
         if seam is not None:
+            # the donor's neck is kept when it still touches the jaw seam. (A 70 %-coverage test was tried and dropped:
+            # the face seam is mostly the jaw line, real donor necks covered < 10 % of it, Barbara's neck got added on
+            # top and the neckwear fit scaled the donor's neck skin out through her back hair - "Barbara's hair
+            # behind removed partially", Aloy, Amber, Keqing ...)
             info['neck_cover'] = round(len(seam_cov) / max(SEAM_N[0], 1), 2)
-            neck_found = info['neck_cover'] >= 0.7
+            neck_found = len(seam_cov) > 0
+        if gimi_rig:
+            # dump-based models carry the neck skin on the face part, which is never imported: only a collar can touch
+            # the jaw there ("Sandrone neck does not exist") -> always Barbara's neck
+            neck_found = False
         need_neck = (not exact) or (seam is not None and not neck_found)
         info['barbara_neck'] = need_neck
         head_parts.append(copy_obj(TPL_NECK, f'{name} | Barbara Neck', coll))
@@ -1355,6 +1570,9 @@ def build_entry(idx, job):
                                                         [M[HEAD] @ D[b] for b in eb_] if all(b in D for b in eb_) and
                                                         all(b in BJ for b in eb_) else None, outfit, head_parts[3],
                                                         ties, job['display'])
+            if job['display'] in RIBBONS_UP:
+                bpy.context.view_layer.update()
+                info['ribbons_up'] = headacc.ribbons_up(outfit, acc_objs, BJ[HEAD].z)
         import neckseam
         bpy.context.view_layer.update()
         # neck-hugging pieces (chokers, high collars) sized for another neck -> Barbara's neck (only where her own neck
@@ -1387,6 +1605,7 @@ def build_entry(idx, job):
             set_lv(o, LD, ho, hf, hu)
         for o in outfit + acc_objs:
             map_outlines(o, info)
+        fix_outlines_alpha_and_color(outfit + acc_objs, info, job['display'])
         bones = {b.name for b in rig.data.bones}
         miss = set()
         for o in outfit:

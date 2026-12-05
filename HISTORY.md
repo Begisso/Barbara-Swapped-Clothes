@@ -55,3 +55,35 @@
   removed, every rule that existed only for them removed from the pipeline, the remaining 99 (girls, tall women, kids,
   Barbara's own two) renumbered 001-099 and rebuilt. Sandrone now has a neck: her own was on the face part of the dump,
   and her high collar had made the build think a neck was there.
+- **2026-12-04**: fixes from the user's review document (one note per character):
+  - Barbara's back hair whole again on Aloy, Amber, Charlotte, Collei, Keqing, Kokomi and the others: the neck-coverage
+    rule of the day before had added her neck on top of the donor's and pushed a skin patch over her lower back hair.
+  - Heels and shoes keep their own shape and angle (toes were bent up on ~30 outfits; Sara's geta split in two).
+  - The torso is mapped as one piece from the hips to the neck: kids' dresses and coats no longer fold at one height
+    (Nahida, Qiqi, Dori), tall women's chests are no longer squashed under the bust; everything below the waist hangs
+    from the hips.
+  - Big busts get Barbara's size like the others (the biggest had been left alone as "loose cloth": Lauma, Nefer, ...).
+  - Eye patches and the monocle sit on her face and eyes, under her bangs (Beidou, Chevreuse, Fischl, Charlotte).
+  - Kids' hats smaller (never enlarged when seated; Diona's cap tilted back like hers, Klee's cap smaller); the painted
+    hat shadow stays right under the hat.
+  - Twintails keep their shape under hats (Klee, Yanfei); Nilou's veil hangs behind them.
+  - Furina's hat seated whole (its brim had been bent into her hair); Kachina's emblem triangle kept; bow tails and
+    ribbons lie on her hair instead of sinking in (Jean (Summer), Yoimiya); Columbina's bands wrap outside her curls;
+    Chiori's bun kept with the hairpin, in Barbara's hair colour; Ningguang's white dress no longer turned into skin.
+- **2026-12-04 (round 2)**: close-up pass across the remaining review items and full 99-outfit rebuild:
+  - Eyepatches: Chevreuse's full patch + gold rivets kept while excluding donor eye-bone islands (`f_body <= 0.5`);
+    reverse-ray eyelash check in `face_piece` stops Barbara's lashes poking through patch faces (Chevreuse, Fischl
+    (Highness)); Beidou's wide red eyepatch routed through `face_piece` (never hijacked by `hat_clusters`), scaled for
+    Barbara's eye, and tucked cleanly underneath her bangs (`bang_bvh`); native diagonal forehead + temple straps
+    synthesised on both **Fischl** and **Fischl (Highness)** (`add_eyepatch_straps`, matched to each eyepatch's dark
+    cloth UV, vertex colour and `Bip001 Head` weights).
+  - Head accessories: `push_out` upgraded to multi-pass with triangle-centroid checks and a per-vertex push floor (fixes
+    Ningguang (Floral)'s blue forehead ribbon and Ganyu (Yu)'s back hair ornament); `drop_loose` drops tiny orphaned
+    nape remnants below back hair (Ganyu (Yu)); `push_hat_straps` after `tuck_hair` lifts Emilie's forehead headband onto
+    her bangs; `tails_front` guarded to `y > hc.y - 0.01` so Emilie's back bow sits behind her pigtail without pulling
+    her glasses; Columbina's pigtail bands fitted to directional curl radii (`wrap_ties`); Klee's upper tie ribbon tucked
+    under her cap; Sandrone's `ribbons_up` reach widened to 20 cm.
+  - Body fit & outlines: raised `BUST_Q` (2.3/3.0) and tightened leg `SIGMA_T` (0.85) in `bodyfit4.py`; `fix_outlines_alpha_and_color`
+    syncs alpha-cutout masks onto outline materials (removes black boxes around Lauma's arm leaves) and sets per-ID
+    darkened linear-average outline colours while keeping Barbara's skin outline (`[0.51, 0.26, 0.24]`), using `foreach_get`.
+  - All 99 outfits rebuilt (`99/99 ok`), visually checked front and back, scrubbed of private paths, and re-published.

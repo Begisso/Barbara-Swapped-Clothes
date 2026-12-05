@@ -525,6 +525,20 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, barbara=None,
                 sid = sid if skin is not None else 0
         if skin is not None and skin.sum() < 2000:
             skin = None
+        if skin is not None and kind != 'Body' and nk is None and ref is not None:
+            # white / grey cloth sharing the skin's material ID on a Hair/Dress atlas, taken in by the pale-skin growth
+            # (Ningguang's white dress at the hips turned pink: "hip clothes clipping"): real skin there is about as
+            # saturated as the donor's face skin (pale donors' 0.07-0.11), this was 0.05
+            _, ss_, _ = hsv(np.median(DF[skin][:, :3], 0)[None, :])
+            _, rs_, _ = hsv(np.asarray(ref, float)[None, :])
+            if ss_[0] < 0.06 and ss_[0] < 0.5 * rs_[0]:
+                # mostly grey: only the texels saturated like skin stay (her leg seen through the slit is on the same
+                # atlas and must still become Barbara's skin)
+                _, sat_, _ = hsv(DF[..., :3])
+                skin = skin & (sat_ >= max(0.07, 0.6 * rs_[0]))
+                stats[f'{mat.name} grey, not skin'] = [round(float(ss_[0]), 3), int(skin.sum())]
+                if skin.sum() < 2000:
+                    skin = None
         if skin is None:
             stats[mat.name] = 'no exposed skin'
             continue

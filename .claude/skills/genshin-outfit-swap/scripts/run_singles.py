@@ -37,7 +37,7 @@ def run(t):
     return num, disp, ('ok' if ok and r.returncode == 0 else f'FAIL rc={r.returncode}'), round(time.time() - t0, 1)
 
 
-with ThreadPoolExecutor(max_workers=8) as ex:
+with ThreadPoolExecutor(max_workers=4) as ex:
     for num, disp, st, dt in ex.map(run, tasks):
         print(f'{num} {disp}: {st} {dt}s', flush=True)
 print('ALL DONE', flush=True)

@@ -72,10 +72,21 @@ The shader is Festivity's v3.4 (`<ART>\Genshin Shader Festivities\Blender-miHoYo
   4k verts on Freminet) ~3 cm off against the thigh-weighted legs: lumpy shorts, a round "bloomer" crotch, short
   coats ("what is that with freminet"). Offset logged as `hip_align_mm` (0 for Barbara-layout rigs); > 6 cm = a
   broken rig measurement, not applied.
-- **Below the waist, spine bones hand over to the hip anchor** (`low_torso` → `lbs_positions(low=...)`): from the
-  donor's Spine joint down to the hip joints the spine-following bones blend into the hip-anchored pelvis matrix.
-  The Spine segment ratio (Barbara 0.82 of a scaled boy, 0.65 of a kid) otherwise squeezed coat tails far below it
-  upward: Freminet's coat ended 5 cm above where his straps sit; Klee's and Diona's tops were short too.
+- **The torso is ONE piece** (`torso_k` in the report): Spine, Spine1, Spine2 share one matrix, anchored at the
+  hip-joint midpoint: one rotation (hip→neck direction) and one stretch (her hip→neck length / the donor's scaled
+  one). Per spine segment the rigs' joint SPACING set the stretch, not anatomy: a kid's rig scaled to her height was
+  squashed to 0.66 at the waist but 1.0 at the chest - one fold round Nahida's, Qiqi's, Dori's dresses ("dress and
+  coat weirdly bent on same height") - and Eula's rig 0.74 just under the bust, 1.08 above it. Uniform: kid 0.90,
+  Eula 0.975, Barbara-layout girls 1.0. The neck joint still lands exactly on hers.
+- **Below the waist everything hanging from the torso follows the hips** (`low_torso` → `lbs_positions(low=...)`):
+  spine-following bones (skirt bones on Spine1 included) blend into the hip-anchored pelvis matrix between the
+  donor's Spine1 and Spine joints (smoothstep), fully below Spine. A handover band reaching below the waist left a
+  skirt on Spine1 and the hip cloth bone '+PelvisTwist' beside it (root child) up to 4 cm apart (Nahida).
+  Debug switches: `dbg_nofit=1`, `dbg_nolow=1`, `dbg_nohip=1` (build options).
+- **Shoes are rigid on the foot**: Foot keeps the donor's angle and length (RA = identity), Toe bones use the Foot's
+  matrix. Rotating the donor's foot onto Barbara's flat one, and pinning the toe joints on hers (higher ball than a
+  heeled foot), bent every heel's front up ("toes bent up for some reason ... heels"; ~30 outfits, Sara's geta
+  split in two).
 - Check with `render_hips.py` (camera on the hip-joint midpoint, donors scaled by s) + `ovl_compose.py`
   (donor | build | build with the donor's silhouette in cyan): hem heights, gaps between the legs, straight hang.
 
@@ -95,6 +106,10 @@ User feedback on v3, each a rule now:
   smooth swimsuit front — never copy it exactly.
 - **Asymmetry** → soft body weights w(q) (no hard thresholds) and mirror-averaged R and Delta (L leg = R leg,
   torso symmetric about the midline).
+- **Big busts** (`BUST_T` rows 0.45–0.88 of hip→neck, `BUST_ANG` ±75° from the front, `BUST_Q` 2.0/2.6): the innermost
+  surface in front of the chest is the bust however far out. With the torso's QMAX 1.65 a bust beyond it counted as
+  loose cloth and kept its size - so the biggest busts were the ones never fitted ("inconsistency for big booba
+  characters, especially tall mommies", "Lauma boob size too big").
 - **Sides of Mavuika's back opening** → torso centre line shifted forward (`off` per row = area centroid of
   Barbara's cross-section, up to 4.5 cm): the spine joints run only 1.6 cm inside the back at the waist.
 - End fades: neckline t 0.84–0.97, ankles 0.86–0.98, wrists 0.9–1.02.
@@ -135,11 +150,14 @@ Other fixes in this round (`build_lineup.py`, `skinfix.py`, `neckseam.py`):
   points excluded. Judge in Workbench geometry (`render_hips.py` / `render_bone.py` with env `WB=1`) next to the
   donor — toon shading hides the waves at turnaround size.
 Necks ("neck is missing again. Sometimes neck thickness inconsistency" — Nilou screenshot, Navia vs Summertime):
-- Same-body (exact) outfits keep the donor's neck ONLY if the kept outfit covers >= 70 % of the jaw seam points
-  within 1 cm (`neck_cover` in the report); otherwise Barbara's neck piece is added and stitched like on refit bodies
+- Same-body (exact) outfits keep the donor's neck when the kept outfit still touches the jaw seam (any vertex within
+  1 cm; `neck_cover` is logged only); otherwise Barbara's neck piece is added and stitched like on refit bodies
   (`barbara_neck`). Nilou, Furina, Furina (Funingna), Ayaka (Fruhling) had NO neck: their neck island went to the
-  head side. Sandrone's neck skin is on the dump's face part (never imported) and her high collar touched the jaw:
-  'any vertex within 1 cm' kept her neckless ("Sandrone neck does not exist") - hence coverage, not a touch.
+  head side. Rebuilt (`+GIMI`) rigs always get Barbara's neck: their neck skin is on the dump's face part (never
+  imported), only a collar can touch the jaw ("Sandrone neck does not exist").
+- A 70 %-coverage test was tried and dropped: real donor necks cover < 10 % of the (mostly jaw-line) seam, so 39
+  outfits got her neck ON TOP of their own, and `fit_neckwear` scaled the donor's neck skin out through her back
+  hair - a skin patch over the lower back hair ("Barbara's hair behind removed partially": Aloy, Amber, Keqing...).
 - `neckseam.fit_neckwear(neck, outfit)` on every entry: per height slice of Barbara's neck piece, her radius vs the
   outfit's innermost radius per angular sector (vertices + triangle centres + edge midpoints: lace bands are sparse).
   Hugging all round (>= 60 % of sectors) but 1.03–1.6x wider -> radial scale onto her neck (+2 mm); wide open
@@ -333,7 +351,37 @@ through a hood. Ears, horns, tattoos, eyes and hair of the donor are body: they 
   wrapped round Barbara's pigtails (`wrap_ties`: Columbina), floaters > 2 cm from everything dropped (`drop_loose`).
 - `tuck_hair`: hair that would poke through a hat/hood is pulled inside, smoothed over the mesh; for hats only above
   eye level + 5 cm (a ribbon dented Emilie's pigtail), hoods also the pigtail tips. Hat shadows are painted as in
-  section 5 into `Generated Textures/hats`.
+  section 5 into `Generated Textures/hats`, reaching 5 cm under the hat (10 cm coloured hair well below a small
+  cap's edge in a skin-like band: "what is it between hair and hat" - Klee).
+- **A hat is no hood**: under non-hood hats her pigtails keep their shape; only pokes up to 1.2 cm are tucked
+  (`tail_pull`). Pulled up to 16 cm towards the head they were squashed ("please, return twintails to old shape" -
+  Klee; "Oh no, Yanfei twin tails"). Hoods unchanged (Yun Jin: "I love them").
+- **Veils** (`VEIL_TAILS`: Nilou): the side panels go BEHIND her pigtails (`tails_front`, pushed back +y past them,
+  Gaussian 3 cm), tucking as for a hat - the donor's own hair hangs in front of the panels ("poor twintails").
+- **Kids' hats never grow when seated** (`seat_hat(grow=1.0)` for Loli): k already puts them at her head size; her
+  fuller hair pushed Dori's to x1.12, Diona's to x1.06 ("kid hats are still oversized"). Diona's cap keeps its own
+  backward tilt (`HAT_POSE` pitch 4, not 16: tipped forward it showed its whole crown). Klee `HAT_POSE` scale 0.78.
+- **Small tilted top hats** (`MIN_COVER` 0.06: Furina, Furina (Funingna)) are seated whole; as ornaments they were
+  fitted vertex by vertex and the brim bent into her hair ("hat corners missing and seeing through").
+- **Eye patches, monocles** (`face_group`: in front of the face below the brows, or mostly in front at eye height -
+  Beidou's patch runs up to her hairline) are aligned to her eyes, then placed with `face_piece` on her FACE + EYES
+  (her eyes are part of the hair mesh, 5 mm in front of the face skin): one translation keeping the donor's face gap
+  (attribute `bb_facegap`, measured against the donor's face alone), then only outward pushes where her face is
+  rounder. Measured against hair they sat on top of her bangs (Beidou) or, where the donor's bangs had covered them,
+  1 cm inside her face (Chevreuse, Fischl); per-vertex moves bent Charlotte's monocle ring.
+- **Small pieces resting on a bigger accessory follow it** (`_follow`, groups fitted biggest first): under 100 verts,
+  within 1.5 cm of the bigger group and closer to it than to the donor's hair. Fitted alone, Kachina's triangle on her
+  emblem drifted off and was dropped as a floater ("did she lose triangle in process?").
+- **Soft pieces never sink into her hair** (`push_out` after `conform`): bow tails and ribbon ends that never touched
+  the donor's hair only rode along (Jean (Summer)'s bow, Yoimiya's ribbons) -> pushed out onto the hair, Gaussian 1 cm.
+- `wrap_ties` wraps at the pigtail's outer radius (100th percentile): her drill curls are not round, at the 90th the
+  bands cut through the curls ("Columbina white lent clipping").
+- **A bun the kept hairpin goes through stays** (`KEEP_BUN`: Chiori, "missing tri-circular hair behind head on top of
+  accessory"): `keep_bun` takes small head-side islands behind/above the head joint within 1 cm of an accessory (then
+  of islands already taken; the scalp hair is too big to qualify); `recolour_hair` gives them a copy of their material
+  with the diffuse recoloured to her median hair colour (per channel, shading kept), `Generated Textures/bun`.
+- **Ribbons whose start the donor's hair hid** (`RIBBONS_UP`: Sandrone, "red lents are detached"): long narrow outfit
+  strips ending at jaw height get their top 10 cm stretched up to the underside of the headdress above (`ribbons_up`).
 **Necks and chokers** (`neckseam.py`):
 - Measure Barbara's neck with rays from its vertical axis (`neck_profile`). Her neck piece includes the wedge under the
   chin: slice bounding boxes were off-centre and scaled chokers and collars up to 3x (Gaming, Zhongli, Cyno).
@@ -348,6 +396,9 @@ through a hood. Ears, horns, tattoos, eyes and hair of the donor are body: they 
   cloth: Ayato's trousers, Kinich's lining) or whose colour is far from the face / hand tone (Thoma's rope).
 - Pale donors (reference saturation < 0.2): the mask is grown over light texels of the same material ID, or their legs
   stay blotchy (Aino, Prune, Linnea, Nicole, Lauma). Sheer white stockings: `STOCKINGS` (Escoffier).
+- On a Hair/Dress atlas the white cloth can share the skin's ID: the growth took Ningguang's white dress at the hips
+  and turned it pink ("hip clothes clipping"). Skin found there whose median saturation is < 0.06 and < half the face
+  skin's is cloth (report key `<material> grey, not skin`); real skin on those atlases measured 0.07–0.36.
 - Body paint on the mirrored UV seam: `enclosed_faces` (`TATTOO`: Itto, Ororon, Cyno).
 **Tails** are body: islands on `+Tail` bones are dropped (`TAIL_KEEP`: Sayu's costume tail, Yelan's fur; `TAIL_EXTRA`
 for rebuilt rigs: Durin; also Aino's stowed mechanical arm). Face masks and helmets (Dottore, Dainsleif, IlCapitano, Freminet, Varesa, Columbina) are dropped.
@@ -363,8 +414,14 @@ and the rig parents it there (posing the arm moves it). Find such cases with `db
 0.3 at Varka's elbow = mesh off Barbara's arm axis) and `dbg_armgroups.py`. Look at the whole arm, not only the hand.
 **Head accessory scale** `k` = her face box / the donor's: the clamp 0.8-1.25 held every kid outfit at 0.8 (true 0.72,
 hats ~11 % too big) and men at 1.25 -> 0.65-1.45. Klee's cap (not seated: it hangs off the back) still looked too big to
-the user ("hat still toooooo big") -> `HAT_POSE` scale 0.85. Measure hat sizes from the mesh: `render_head.py`
-frames to the content and hides size changes.
+the user ("hat still toooooo big") -> `HAT_POSE` scale 0.85, then 0.78 ("still too big"). Measure hat sizes from the
+mesh: `render_head.py` frames to the content and hides size changes.
+**QA tools added 2026-12-04**: `pair_shots.py` (donor / old build (env `OLD`) / new build close-ups around a bone, same
+framing; `NODONOR=1`), `compose_pairs.ps1` (rows per outfit; `-Sets dor`), `render_bone.py` / `render_hips.py` env
+`ARMSUP=<deg>` (arms raised sideways so the sides of a dress show), `ovl_run.py` (hip-aligned donor silhouette over
+builds), `tiles.ps1`, `crop.ps1`, `render_cut.py` (cross-section by the camera's near clip), `probe_ray.py` (every
+surface along a ray through the eyes), `probe_groups.py` (accessory groups vs `face_group`), `probe_weights.py`
+(dominant bones of the outfit front per 1 cm band), `probe_side.py`, `dump_joints.py`.
 **Small floating pieces**: under 100 vertices and more than 8 mm off her head = remnant of the donor's own hair (Kachina's
 ponytail holder came within the 2 cm floater limit once her crown was scaled right).
 **Published .blend files remember the machine**: packed images keep their source path, appended data keeps a
@@ -431,3 +488,23 @@ that came through back toward the body. Only hidden points, only as far as the f
 - **2026-12-03 (night)**: user: Barbara's hands still bent (Varka), keep her pose on every outfit; Klee's hat too big ->
   hand pose checked on all 147 (only Varka off: mislabelled palm, extra fingertip bones), head accessory clamp, small
   floating pieces, Klee's cap 0.85. Full rebuild.
+- **2026-12-04 (round 2)**: follow-up fixes from close-up audit + user requests:
+  - Eyepatches (`headacc.py`): exclude `f_body > 0.5` from `face` contact-growth candidates so donor `+EyeBone` meshes
+    never leak onto eyepatches; require `>= 200` verts in `hat_clusters` and widen `face_group` (`front > 0.5`,
+    `z_min < head_z + 0.055`, `z_max < head_z + 0.18`, `len < 350`) so Beidou's diagonal eyepatch enters `face_piece`
+    instead of `seat_hat`; tuck wide forehead-wrapping eyepatches cleanly under Barbara's bangs via `bang_bvh` (Beidou);
+    reverse-ray `face_pts` check inside `face_piece` prevents Barbara's curved eyelashes poking through eyepatch triangles;
+    `add_eyepatch_straps` (`EYEPATCH_STRAPS`: Fischl, Fischl (Highness)) builds native diagonal forehead + temple straps
+    in the eyepatch's own mesh, material, darkest cloth UV, `Col`, and `Bip001 Head` weights.
+  - Ribbons, headbands & wraps (`headacc.py`): `push_out` runs multi-pass with triangle-centroid checks and a per-vertex
+    minimum push floor (also invoked on non-rigid `< 40`-vert strips like Ningguang (Floral)'s forehead ribbon);
+    `push_hat_straps` runs after `tuck_hair` on sunken forehead straps (Emilie); `tails_front` restricts `sel_`/`area` to
+    `y > hc.y - 0.01/-0.03` so Emilie's back bow wraps behind her pigtail without touching her glasses; `drop_loose` drops
+    small `< 50`-vert nape remnants below her back hair (Ganyu (Yu)); `wrap_ties` uses directional raycast radii on
+    Barbara's drill curls (Columbina); `tuck_hair` allows up to 2.8 cm above the tie height (Klee cap speck);
+    `ribbons_up` uses `reach=0.20` (Sandrone).
+  - Body fit & outlines (`bodyfit4.py`, `build_lineup.py`): `BUST_Q` raised to 2.3/3.0, leg `SIGMA_T` tightened to 0.85;
+    `fix_outlines_alpha_and_color` syncs alpha-cutout masks from toon materials onto their outline pairs (Lauma arm
+    leaves) and computes darkened linear-average outline colours per lightmap-alpha ID using `foreach_get` (avoiding the
+    `pixels[:]` float-tuple memory blow-up), preserving Barbara's skin outline `[0.51, 0.26, 0.24]`.
+  - Full 99-outfit rebuild, 99-outfit front/back visual QA, path scrub (`run_scrub.py`), release zips + GitHub push.
