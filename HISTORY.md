@@ -87,3 +87,5 @@
     syncs alpha-cutout masks onto outline materials (removes black boxes around Lauma's arm leaves) and sets per-ID
     darkened linear-average outline colours while keeping Barbara's skin outline (`[0.51, 0.26, 0.24]`), using `foreach_get`.
   - All 99 outfits rebuilt (`99/99 ok`), visually checked front and back, scrubbed of private paths, and re-published.
+  - **Nahida waist seam** (058 Nahida): stitched the 87 coincident donor vertex pairs where the upper white bodice met
+    the lower petal skirt (with a C1 smoothstep blend up the bodice) so the top part adapts seamlessly to the skirt.

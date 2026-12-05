@@ -1423,11 +1423,96 @@ def build_entry(idx, job):
             K = _bf3.hand_factors(hd, V4['hands'])
             info['fit4_hands'] = {b: v for b, v in K.items() if b.endswith('Hand')}
             import layers as _layers
+            nahida_seam = None
+            if job['display'] == 'Nahida':
+                # Record exact coincident waist-seam pairs (top bodice <-> bottom skirt) from pre-refit donor coords
+                from mathutils.kdtree import KDTree as _KDTree
+                nahida_seam = []
+                for o_ in outfit:
+                    at_ = o_.data.attributes.get(_layers.ATTR)
+                    if at_ is None:
+                        continue
+                    nv_ = len(o_.data.vertices)
+                    p0_ = _np.empty(nv_ * 3, _np.float32)
+                    at_.data.foreach_get('vector', p0_)
+                    P0_ = p0_.reshape(nv_, 3) * cinfo['scale']
+                    isls_ = [_np.array(c_) for c_ in islands(o_.data)]
+                    vg_ = {g_.index: g_.name for g_ in o_.vertex_groups}
+                    top_i = [k_ for k_, c_ in enumerate(isls_)
+                             if 0.89 <= P0_[c_, 2].min() <= 0.96 and P0_[c_, 2].max() > 1.00 and _np.abs(P0_[c_, 0]).min() < 0.16]
+                    bot_i = [k_ for k_, c_ in enumerate(isls_)
+                             if 0.90 <= P0_[c_, 2].max() <= 0.96 and P0_[c_, 2].min() < 0.80 and _np.abs(P0_[c_, 0]).min() < 0.19]
+                    if not top_i or not bot_i:
+                        continue
+                    top_v = _np.concatenate([isls_[k_] for k_ in top_i])
+                    bot_v = _np.concatenate([isls_[k_] for k_ in bot_i])
+                    kd_ = _KDTree(len(bot_v))
+                    for k_, v_ in enumerate(bot_v):
+                        kd_.insert(Vector(P0_[v_]), k_)
+                    kd_.balance()
+                    pairs_ = []
+                    for v_ in top_v:
+                        _, k_, d_ = kd_.find(Vector(P0_[v_]))
+                        if d_ < 0.002:
+                            pairs_.append((int(v_), int(bot_v[k_])))
+                    if not pairs_:
+                        continue
+                    # Move the top dress islands plus any small front/back Spine1/Spine2 trim on the upper dress
+                    tmask_ = _np.zeros(nv_, bool)
+                    tmask_[top_v] = True
+                    bot_set = set(bot_i)
+                    for k_, c_ in enumerate(isls_):
+                        if k_ in bot_set or tmask_[c_[0]]:
+                            continue
+                        if len(c_) < 120 and P0_[c_, 2].min() >= 0.92 and P0_[c_, 2].max() <= 1.25 and _np.abs(P0_[c_, 0]).max() < 0.16:
+                            doms_ = [vg_[max(o_.data.vertices[u_].groups, key=lambda g_: g_.weight).group]
+                                     for u_ in c_ if o_.data.vertices[u_].groups]
+                            if doms_ and sum(1 for b_ in doms_ if b_ in ('Bip001 Spine1', 'Bip001 Spine2')) / len(doms_) > 0.6:
+                                tmask_[c_] = True
+                    nahida_seam.append((o_, pairs_, tmask_))
             snap_ = _layers.snapshot(outfit, loc_r, F4, cinfo['scale']) if opts.get('layers', '1') == '1' else None
             info['bodyfit'] = _bf4.apply_fit(outfit, loc_r, parents_r, F4, PL, ZC, HF3, K)
             if snap_ is not None:
                 bpy.context.view_layer.update()
                 info['layers'] = _layers.restore(snap_, outfit, loc_r)
+            if nahida_seam:
+                # Adapt Nahida's upper white dress seamlessly down onto the lower skirt along the 87 donor seam pairs
+                bpy.context.view_layer.update()
+                from mathutils.kdtree import KDTree as _KDTree
+                st_n = []
+                for o_, pairs_, tmask_ in nahida_seam:
+                    P_ = headacc.world_points(o_)
+                    ti_ = _np.array([a_ for a_, _ in pairs_], dtype=_np.int64)
+                    bi_ = _np.array([b_ for _, b_ in pairs_], dtype=_np.int64)
+                    pin_p = P_[ti_]
+                    pin_d = P_[bi_] - P_[ti_]
+                    kd_ = _KDTree(len(ti_))
+                    for k_, q_ in enumerate(pin_p):
+                        kd_.insert(Vector(q_), k_)
+                    kd_.balance()
+                    idx_ = _np.nonzero(tmask_)[0]
+                    D_ = _np.zeros((len(idx_), 3))
+                    for j_, v_ in enumerate(idx_):
+                        q_ = P_[v_]
+                        nb = kd_.find_n(Vector(q_), 6)
+                        ks = _np.array([n[1] for n in nb])
+                        ds = _np.array([n[2] for n in nb])
+                        w_ = 1.0 / _np.maximum(ds, 1e-4) ** 2
+                        d_interp = (pin_d[ks] * w_[:, None]).sum(0) / w_.sum()
+                        z_ref = float((pin_p[ks, 2] * w_).sum() / w_.sum())
+                        t_h = float(_np.clip((q_[2] - z_ref) / 0.18, 0.0, 1.0))
+                        # C1 smoothstep decay from 1.0 at the waist seam to 0.0 at upper chest (+18 cm)
+                        wz = (1.0 - t_h) ** 2 * (1.0 + 2.0 * t_h)
+                        D_[j_] = d_interp * wz
+                    # Exact pin at the 87 coincident seam vertices (0.0 mm step)
+                    loc_m = {int(v_): j_ for j_, v_ in enumerate(idx_)}
+                    for k_, v_ in enumerate(ti_):
+                        if int(v_) in loc_m:
+                            D_[loc_m[int(v_)]] = pin_d[k_]
+                    headacc._move_each(o_, idx_, D_)
+                    st_n.append(dict(obj=o_.name, pairs=len(pairs_), verts=int(len(idx_)),
+                                     max_mm=round(float(_np.linalg.norm(pin_d, axis=1).max()) * 1000, 1)))
+                info['nahida_waist_stitch'] = st_n
             bpy.context.view_layer.update()
             fh1 = _bf4.measure(outfit, loc_r, F4, ZC)
             info['fit4_dev_after'] = {c: _bf4.deviation(fh1[c], V4['R'][c], c) for c in PL}

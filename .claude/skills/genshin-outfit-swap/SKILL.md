@@ -508,3 +508,5 @@ that came through back toward the body. Only hidden points, only as far as the f
     leaves) and computes darkened linear-average outline colours per lightmap-alpha ID using `foreach_get` (avoiding the
     `pixels[:]` float-tuple memory blow-up), preserving Barbara's skin outline `[0.51, 0.26, 0.24]`.
   - Full 99-outfit rebuild, 99-outfit front/back visual QA, path scrub (`run_scrub.py`), release zips + GitHub push.
+  - Nahida waist seam (`build_lineup.py`): Nahida-only stitch pinning the 87 coincident donor vertex pairs between upper
+    white bodice and lower petal skirt (`bb_p0`) with a C1 upward blend so the top adapts seamlessly to the skirt.
