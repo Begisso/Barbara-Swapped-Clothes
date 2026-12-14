@@ -517,7 +517,9 @@ that came through back toward the body. Only hidden points, only as far as the f
     with roughness in `A`. `_RGID == 0` marks bare skin on both `Up01` and `Down01`.
   - `neutral_ramp.png` Lightmap Alpha bands: `1.0` = peach skin (rows 6/16), `0.0 / 0.3 / 0.5 / 0.7` = cool lilac-grey.
     Always keep white cloth off `1.0` so white fabric shadows stay crisp cool lilac rather than peach.
-  - High-poly WuWa bare skin needs volume-preserving Taubin smoothing (boundaries pinned) + spatial Gaussian custom-normal
-    smoothing (`σ = 4.5 cm` torso, `2.5 cm` leg) after `bodyfit4` so sculpted collarbone/scapula normals and fine-grid fit
-    ripples shade as smooth anime cel-skin matching Barbara's face and neck.
+  - High-poly WuWa bare skin needs ground-truth `RGID == 0` material assignment (colour-only `skinfix` misses shadowed
+    groin/armhole triangles), Diffuse dirt cleaning on `RGID == 0` texels, bare-skin UV-seam welding (`remove_doubles`
+    `2 mm`, preserving loop UVs) before clamped Taubin + region-split spatial Gaussian custom normals (split L/R legs so
+    inner thighs never cross-bleed normals), and dilated harmonic inpainting on `No Cap` hair crown to remove push-pull
+    cap-shadow boundary lines.
   - Added `'Aemeath'` to `RIGID` in `build_lineup.py` and `"Aemeath": "Lady"` to `profiles7.json` / `"100"` to `numbering99.json`.

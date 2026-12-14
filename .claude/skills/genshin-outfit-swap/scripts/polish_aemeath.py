@@ -1,53 +1,215 @@
 """Post-build polish for 100 Aemeath.blend:
-1. Volume-preserving Taubin smoothing on interior bare-skin mesh vertices (boundaries pinned) +
-   spatial Gaussian custom-normal smoothing on bare skin (sigma=4.5cm torso, 2.5cm legs) so Barbara's
-   bare chest, shoulders, back, and leg shade smoothly like native Genshin anime skin.
-2. Position Aemeath's glowing Halo + Left Crystal Wing cleanly behind Barbara's twin drills / scrunchies
-   while keeping the feather hair clip seated on her left bangs.
-3. Restore Barbara's clean No-Cap hair textures (glowing floating crystals shouldn't paint a dark hat shadow).
-4. Tuck Barbara Neck vertices covered by the black choker cleanly inside the collar.
-5. Deduplicate packed textures, drop unused empty slots/materials, save, and render turnaround PNG.
+1. Delete Aemeath's asymmetric 3D shoulder mole island (17 verts at [+0.117, -0.025, 1.201]).
+2. Assign 100% of ground-truth RGID==0 bare-skin polygons on Body (Up01) and Dress (Down01) to Barbara's
+   skin materials (catches all groin/inner-thigh and armhole faces missed by colour-based skin masks).
+3. Clean WuWa baked grey anatomical dirt (back scapula/spine shadows, groin darkness, arm-seam tone
+   differences) from RGID==0 bare-skin Diffuse texels and enforce uniform clean Barbara skin Lightmap.
+4. Weld coincident bare-skin UV seams (spine x=0, armholes x=±0.119, groin UV seams) while preserving
+   per-loop UVs, run clamped volume-preserving Taubin smoothing (cloth borders pinned), and apply
+   region-split Spatial Gaussian custom normals (torso+arms, right leg, left leg separately so L/R inner
+   thighs never cross-bleed normals).
+5. Tuck hidden bare-skin vertices underneath the upper collar plate and lift floating front collar
+   pendant tabs & lapel tips cleanly above the chest skin (+2.8 mm clearance, keeping the choker bow intact).
+6. Position Halo + Left Crystal Wing cleanly behind Barbara's twin drills / scrunchies.
+7. Restore Barbara's No-Cap hair textures and erase residual cap-shadow boundary lines & push-pull
+   blocking via dilated harmonic (Laplacian) inpainting + Lightmap.G fringe cleanup.
+8. Tuck Barbara Neck cleanly inside black choker, deduplicate packed textures, trim unused materials,
+   save 100 Aemeath.blend, and render 100 Aemeath.png turnaround.
 
 Usage:
-  blender -b <in.blend> --python polish_aemeath.py -- <out.blend> <gen_tex_dir>
+  blender -b <in.blend> --python polish_aemeath.py -- \
+    <out.blend> <gen_tex_dir> <aemeath_raw_textures_dir> <barbara_summertime.blend>
 """
-import bpy, sys, os, hashlib
+import bpy, bmesh, sys, os, hashlib
 import numpy as np
+from collections import defaultdict
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-OUT_BLEND = argv[0]
-GEN_TEX = argv[1]
+OUT_BLEND, GEN_TEX, RAW_TEX, BARB_REF = argv[:4]
 OUT_PNG = os.path.splitext(OUT_BLEND)[0] + ".png"
 
 HALO_SCALE = float(os.environ.get("HALO_SCALE", "0.86"))
 HALO_DY = float(os.environ.get("HALO_DY", "0.044"))
 HALO_DZ = float(os.environ.get("HALO_DZ", "0.022"))
-TAUBIN_ITERS = int(os.environ.get("TAUBIN_ITERS", "12"))
+TAUBIN_ITERS = int(os.environ.get("TAUBIN_ITERS", "18"))
+TAUBIN_MAX_MM = float(os.environ.get("TAUBIN_MAX_MM", "4.0"))
 SIGMA_TORSO = float(os.environ.get("SIGMA_TORSO", "0.045"))
-SIGMA_LEG = float(os.environ.get("SIGMA_LEG", "0.025"))
+SIGMA_LEG = float(os.environ.get("SIGMA_LEG", "0.030"))
 
 
 def log(*a):
     print("[polish]", *a, flush=True)
 
 
-# ------------------------------------------------------------------ 1. Bare-skin Taubin + Spatial Gaussian normals
+def load_rgid(fn):
+    im = bpy.data.images.load(os.path.join(RAW_TEX, fn))
+    w, h = im.size
+    a = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    return np.round(a.reshape(h, w, 4)[..., 0] * 255.0).astype(np.int32)
+
+
+def dilate_mask(m, r):
+    out = m.copy()
+    for _ in range(r):
+        p = np.pad(out, 1, mode='edge')
+        out = (p[:-2, :-2] | p[:-2, 1:-1] | p[:-2, 2:] |
+               p[1:-1, :-2] | p[1:-1, 1:-1] | p[1:-1, 2:] |
+               p[2:, :-2] | p[2:, 1:-1] | p[2:, 2:])
+    return out
+
+
 outfit = bpy.data.objects["100 Aemeath | Outfit"]
 me = outfit.data
-skin_slots = {i for i, s in enumerate(outfit.material_slots) if s.material and "(skin " in s.material.name}
-nv, nl, ne = len(me.vertices), len(me.loops), len(me.edges)
+omw = np.array(outfit.matrix_world)
+omwi = np.linalg.inv(omw)
 
-skin_v = np.zeros(nv, bool)
-nonskin_v = np.zeros(nv, bool)
-skin_loops = np.zeros(nl, bool)
+# ------------------------------------------------------------------ 1. Delete Aemeath's asymmetric 3D shoulder mole dot
+nv = len(me.vertices)
+co0 = np.empty(nv * 3, np.float64)
+me.vertices.foreach_get("co", co0)
+Pw0 = co0.reshape(nv, 3) @ omw[:3, :3].T + omw[:3, 3]
+
+par = list(range(nv))
+def uf_find(x):
+    while par[x] != x:
+        par[x] = par[par[x]]
+        x = par[x]
+    return x
+
+for e in me.edges:
+    a, b = uf_find(e.vertices[0]), uf_find(e.vertices[1])
+    if a != b:
+        par[a] = b
+
+comps = defaultdict(list)
+for i in range(nv):
+    comps[uf_find(i)].append(i)
+
+mole_verts = set()
+comp_centers = [(vs, Pw0[vs].mean(0), float((Pw0[vs].max(0) - Pw0[vs].min(0)).max())) for vs in comps.values()]
+for vs, c, sz in comp_centers:
+    if len(vs) <= 30 and sz < 0.005 and 0.09 < c[0] < 0.15 and 1.17 < c[2] < 1.24 and c[1] < 0.0:
+        has_twin = any(len(vs2) == len(vs) and abs(c2[0] + c[0]) < 0.01 and abs(c2[2] - c[2]) < 0.01
+                       for vs2, c2, _ in comp_centers)
+        if not has_twin:
+            mole_verts.update(vs)
+            log(f"Removing asymmetric 3D shoulder mole island: {len(vs)} verts, size={sz*1000:.2f}mm")
+
+if mole_verts:
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.verts[i] for i in mole_verts], context='VERTS')
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+# ------------------------------------------------------------------ 2. Ground-truth RGID==0 bare-skin material assignment
+rg_up = load_rgid("T_R2T1AimisiMd10011Up_RGID.png")
+rg_dn = load_rgid("T_R2T1AimisiMd10011Down_RGID.png")
+
+slot_skin_body = next(i for i, s in enumerate(outfit.material_slots) if s.material and "skin Aemeath_o0)" in s.material.name)
+slot_skin_dress = next(i for i, s in enumerate(outfit.material_slots) if s.material and "skin Aemeath_o0_Dress)" in s.material.name)
+
+uv = me.uv_layers["UV0"].data
+reassigned_body = reassigned_dress = 0
 for p in me.polygons:
-    is_sk = p.material_index in skin_slots
+    mn = outfit.material_slots[p.material_index].material.name
+    if "Body2" in mn or "Fx" in mn or "Hair" in mn:
+        continue
+    is_body = ("Aemeath Body" in mn) or (p.material_index == slot_skin_body)
+    is_dress = ("Aemeath Dress" in mn) or (p.material_index == slot_skin_dress)
+    if not (is_body or is_dress):
+        continue
+    rg = rg_up if is_body else rg_dn
+    h, w = rg.shape
+    us = [uv[li].uv[0] for li in p.loop_indices]
+    vs = [uv[li].uv[1] for li in p.loop_indices]
+    uc, vc = float(np.mean(us)), float(np.mean(vs))
+    samples = [rg[int(v * h) % h, int(u * w) % w] for u, v in list(zip(us, vs)) + [(uc, vc)]]
+    if sum(1 for s in samples if s == 0) >= len(samples) * 0.5:
+        if is_body and p.material_index != slot_skin_body:
+            p.material_index = slot_skin_body
+            reassigned_body += 1
+        elif is_dress and p.material_index != slot_skin_dress:
+            p.material_index = slot_skin_dress
+            reassigned_dress += 1
+
+me.update()
+log(f"Reassigned ground-truth RGID==0 skin faces: Body +{reassigned_body}, Dress +{reassigned_dress}")
+
+# ------------------------------------------------------------------ 3. Clean bare-skin Diffuse & Lightmap Barbara
+BARB_SKIN_TARGET = np.array([0.948, 0.856, 0.788], np.float32)
+
+def clean_skin_textures(df_name, lm_barb_name, rg_map):
+    df_im = bpy.data.images.get(df_name)
+    lm_im = bpy.data.images.get(lm_barb_name)
+    if df_im:
+        w, h = df_im.size
+        px = np.empty(w * h * 4, np.float32)
+        df_im.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)
+        sk = (rg_map == 0)
+        delta = px[sk, :3] - BARB_SKIN_TARGET
+        delta_clean = np.clip(delta, np.array([-0.008, -0.018, -0.022], np.float32),
+                                     np.array([ 0.014,  0.010,  0.012], np.float32)) * 0.22
+        px[sk, :3] = np.clip(BARB_SKIN_TARGET + delta_clean, 0.0, 1.0)
+        df_im.pixels.foreach_set(px.ravel())
+        df_im.pack()
+    if lm_im:
+        w, h = lm_im.size
+        lpx = np.empty((h, w, 4), np.float32)
+        lpx[..., 0], lpx[..., 1], lpx[..., 2], lpx[..., 3] = 0.0, 0.502, 0.0, 1.0
+        lm_im.pixels.foreach_set(lpx.ravel())
+        lm_im.pack()
+
+clean_skin_textures("Aemeath_o0 Diffuse", "Aemeath_o0 Lightmap Barbara", rg_up)
+clean_skin_textures("Aemeath_o0_Dress Diffuse", "Aemeath_o0_Dress Lightmap Barbara", rg_dn)
+
+# ------------------------------------------------------------------ 4. Weld bare-skin UV seams + Taubin + region-split Gaussian normals
+skin_slots = {slot_skin_body, slot_skin_dress}
+nv, nl_pre = len(me.vertices), len(me.loops)
+cn_pre = np.empty(nl_pre * 3, np.float32)
+me.corner_normals.foreach_get("vector", cn_pre)
+cn_pre = cn_pre.reshape(nl_pre, 3)
+co_pre = np.empty(nv * 3, np.float64)
+me.vertices.foreach_get("co", co_pre)
+co_pre = co_pre.reshape(nv, 3)
+
+cloth_n_lookup = {}
+for p in me.polygons:
+    if p.material_index in skin_slots:
+        continue
+    fc = tuple(np.round(co_pre[list(p.vertices)].mean(0), 5))
     for li in p.loop_indices:
         v_ = me.loops[li].vertex_index
+        cloth_n_lookup[(fc, tuple(np.round(co_pre[v_], 5)))] = cn_pre[li].copy()
+
+bm = bmesh.new()
+bm.from_mesh(me)
+bm.verts.ensure_lookup_table()
+welded_total = 0
+for s_slot in (slot_skin_body, slot_skin_dress):
+    cand = [v for v in bm.verts if v.link_faces and all(f.material_index == s_slot for f in v.link_faces)]
+    before_n = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=cand, dist=0.0020)
+    welded_total += (before_n - len(bm.verts))
+bm.to_mesh(me)
+bm.free()
+me.update()
+log(f"Welded {welded_total} coincident bare-skin UV-seam vertices")
+
+nv, nl, ne = len(me.vertices), len(me.loops), len(me.edges)
+skin_v = np.zeros(nv, bool)
+nonskin_v = np.zeros(nv, bool)
+for p in me.polygons:
+    is_sk = p.material_index in skin_slots
+    for v_ in p.vertices:
         if is_sk:
-            skin_loops[li] = True
             skin_v[v_] = True
         else:
             nonskin_v[v_] = True
@@ -75,8 +237,7 @@ se = ev[se_mask]
 if "sharp_edge" in me.attributes:
     sh = np.empty(ne, bool)
     me.attributes["sharp_edge"].data.foreach_get("value", sh)
-    int_se = se_mask & (~bnd_v[ev[:, 0]]) & (~bnd_v[ev[:, 1]])
-    sh[int_se] = False
+    sh[se_mask & (~bnd_v[ev[:, 0]]) & (~bnd_v[ev[:, 1]])] = False
     me.attributes["sharp_edge"].data.foreach_set("value", sh)
 
 ring1 = np.zeros(nv, bool)
@@ -84,22 +245,25 @@ ring1[se[:, 0]] |= bnd_v[se[:, 1]]
 ring1[se[:, 1]] |= bnd_v[se[:, 0]]
 ring1 &= skin_v & (~bnd_v)
 
+ring2 = np.zeros(nv, bool)
+ring2[se[:, 0]] |= ring1[se[:, 1]]
+ring2[se[:, 1]] |= ring1[se[:, 0]]
+ring2 &= skin_v & (~bnd_v) & (~ring1)
+
 w_smooth = np.zeros(nv, np.float64)
 w_smooth[skin_v & (~bnd_v)] = 1.0
-w_smooth[ring1] = 0.5
+w_smooth[ring2] = 0.70
+w_smooth[ring1] = 0.35
 
 deg = np.zeros(nv, np.float64)
 np.add.at(deg, se[:, 0], 1.0)
 np.add.at(deg, se[:, 1], 1.0)
 mv = (w_smooth > 0) & (deg > 0)
 
-cn = np.empty(nl * 3, np.float32)
-me.corner_normals.foreach_get("vector", cn)
-cn = cn.reshape(nl, 3).astype(np.float64)
-
 co = np.empty(nv * 3, np.float64)
 me.vertices.foreach_get("co", co)
 co = co.reshape(nv, 3)
+co_orig = co.copy()
 
 lam, mu = 0.50, -0.52
 for _ in range(TAUBIN_ITERS):
@@ -108,6 +272,13 @@ for _ in range(TAUBIN_ITERS):
         np.add.at(acc, se[:, 0], co[se[:, 1]])
         np.add.at(acc, se[:, 1], co[se[:, 0]])
         co[mv] += (step * w_smooth[mv])[:, None] * (acc[mv] / deg[mv][:, None] - co[mv])
+
+delta_co = co - co_orig
+dlen = np.linalg.norm(delta_co, axis=1)
+max_m = TAUBIN_MAX_MM / 1000.0
+over = dlen > max_m
+if over.any():
+    co[over] = co_orig[over] + delta_co[over] * (max_m / dlen[over])[:, None]
 
 me.vertices.foreach_set("co", co.ravel())
 me.update()
@@ -121,14 +292,14 @@ for p in me.polygons:
             gn[v_] += fn
 gn[skin_v] /= np.maximum(np.linalg.norm(gn[skin_v], axis=1, keepdims=True), 1e-12)
 
-omw = np.array(outfit.matrix_world)
 Pw = co @ omw[:3, :3].T + omw[:3, 3]
 sm = gn.copy()
-for label, z_mask, sigma in [
-    ("torso", skin_v & (Pw[:, 2] > 1.0), SIGMA_TORSO),
-    ("legs",  skin_v & (Pw[:, 2] <= 1.0), SIGMA_LEG),
+for label, r_mask, sigma in [
+    ("torso_arms", skin_v & (Pw[:, 2] > 1.0), SIGMA_TORSO),
+    ("right_leg",  skin_v & (Pw[:, 2] <= 1.0) & (Pw[:, 0] < 0.0), SIGMA_LEG),
+    ("left_leg",   skin_v & (Pw[:, 2] <= 1.0) & (Pw[:, 0] >= 0.0), SIGMA_LEG),
 ]:
-    idx = np.where(z_mask)[0]
+    idx = np.where(r_mask)[0]
     if len(idx) == 0:
         continue
     P_sub, N_sub = Pw[idx], gn[idx]
@@ -138,16 +309,131 @@ for label, z_mask, sigma in [
     N_new = W @ N_sub
     N_new /= np.maximum(np.linalg.norm(N_new, axis=1, keepdims=True), 1e-12)
     sm[idx] = N_new
-    log(f"Spatial Gaussian normal smooth ({label}, sigma={sigma*100:.1f}cm): {len(idx)} verts")
 
-vi = np.empty(nl, np.int64)
-me.loops.foreach_get("vertex_index", vi)
-cn[skin_loops] = sm[vi[skin_loops]]
+cn = np.empty(nl * 3, np.float32)
+me.corner_normals.foreach_get("vector", cn)
+cn = cn.reshape(nl, 3).astype(np.float64)
+for p in me.polygons:
+    if p.material_index in skin_slots:
+        for li in p.loop_indices:
+            cn[li] = sm[me.loops[li].vertex_index]
+    else:
+        fc = tuple(np.round(co[list(p.vertices)].mean(0), 5))
+        for li in p.loop_indices:
+            old_n = cloth_n_lookup.get((fc, tuple(np.round(co[me.loops[li].vertex_index], 5))))
+            if old_n is not None:
+                cn[li] = old_n
 cn /= np.maximum(np.linalg.norm(cn, axis=1, keepdims=True), 1e-9)
 me.normals_split_custom_set(cn.tolist())
 me.update()
 
-# ------------------------------------------------------------------ 2. Position Halo + Crystal Wing cleanly
+# ------------------------------------------------------------------ 5. Fix front collar pendants & lapels clipping into upper chest skin
+me.calc_loop_triangles()
+collar_plate_tris = [list(t.vertices) for t in me.loop_triangles
+                     if t.material_index not in skin_slots
+                     and 1.238 < Pw[list(t.vertices)].mean(0)[2] < 1.305
+                     and abs(Pw[list(t.vertices)].mean(0)[0]) < 0.080]
+if collar_plate_tris:
+    cp_bvh = BVHTree.FromPolygons([Vector(v) for v in Pw], collar_plate_tris, all_triangles=True)
+    tucked_sk = 0
+    for v_ in np.where(skin_v)[0]:
+        p = Pw[v_]
+        if p[2] < 1.240 or abs(p[0]) > 0.075:
+            continue
+        n_w = sm[v_] @ omw[:3, :3].T
+        n_w /= max(float(np.linalg.norm(n_w)), 1e-9)
+        h_in = cp_bvh.ray_cast(Vector(p + n_w * 0.004), Vector(-n_w), 0.022)
+        if h_in[0] is not None:
+            dist_to_collar = float((Vector(p) - h_in[0]).dot(Vector(n_w)))
+            if dist_to_collar > -0.0035:
+                Pw[v_] -= n_w * (dist_to_collar + 0.0035)
+                tucked_sk += 1
+    if tucked_sk:
+        co = (Pw - omw[:3, 3]) @ omwi[:3, :3].T
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
+
+me.calc_loop_triangles()
+sk_chest_tris = [list(t.vertices) for t in me.loop_triangles
+                 if t.material_index in skin_slots
+                 and 1.15 < Pw[list(t.vertices)].mean(0)[2] < 1.32
+                 and Pw[list(t.vertices)].mean(0)[1] < 0.03]
+
+if sk_chest_tris:
+    chest_bvh = BVHTree.FromPolygons([Vector(v) for v in Pw], sk_chest_tris, all_triangles=True)
+    par_ns = list(range(nv))
+    def f_ns(x):
+        while par_ns[x] != x:
+            par_ns[x] = par_ns[par_ns[x]]
+            x = par_ns[x]
+        return x
+    for p in me.polygons:
+        if p.material_index not in skin_slots:
+            vs = list(p.vertices)
+            for v_ in vs[1:]:
+                a, b = f_ns(vs[0]), f_ns(v_)
+                if a != b:
+                    par_ns[a] = b
+
+    ns_islands = defaultdict(set)
+    for p in me.polygons:
+        if p.material_index not in skin_slots:
+            ns_islands[f_ns(p.vertices[0])].update(p.vertices)
+
+    CLR_TARGET = 0.0028
+    pushed_v = 0
+    for root, vs in ns_islands.items():
+        vs_list = list(vs)
+        P_isl = Pw[vs_list]
+        if not ((P_isl[:, 2].min() < 1.236) and (P_isl[:, 2].max() > 1.195) and (P_isl[:, 1].min() < -0.018) and (np.abs(P_isl[:, 0]).min() < 0.088)):
+            continue
+        if len(vs_list) > 500:
+            continue
+        need, max_pen, avg_dir = {}, 0.0, np.zeros(3, np.float64)
+        for v_ in vs_list:
+            p = Pw[v_]
+            if not (1.185 < p[2] < 1.258 and p[1] < -0.015 and abs(p[0]) < 0.092):
+                continue
+            if p[2] < 1.205 and abs(p[0]) > 0.038:
+                continue
+            loc, nrm, _, dist = chest_bvh.find_nearest(Vector(p))
+            if loc is None or dist > 0.022:
+                continue
+            nv_arr = np.array([nrm.x, nrm.y, nrm.z], np.float64)
+            if nv_arr[1] > 0.25:
+                continue
+            sd = float((Vector(p) - loc).dot(nrm))
+            if sd < CLR_TARGET:
+                push = CLR_TARGET - sd
+                if push < 0.015:
+                    need[v_] = (push, nv_arr)
+                    if push > max_pen:
+                        max_pen = push
+                    avg_dir += nv_arr * push
+
+        if not need:
+            continue
+        ad_len = float(np.linalg.norm(avg_dir))
+        avg_dir = avg_dir / ad_len if ad_len > 1e-9 else np.array([0.0, -0.85, 0.52], np.float64)
+
+        if len(vs_list) <= 80 and P_isl[:, 2].max() < 1.262 and P_isl[:, 1].max() < -0.005:
+            shift = avg_dir * min(max_pen, 0.0065)
+            for v_ in vs_list:
+                fade = float(np.clip((1.262 - Pw[v_, 2]) / 0.022, 0.0, 1.0))
+                Pw[v_] += shift * fade
+                pushed_v += 1
+        else:
+            for v_, (push, nv_arr) in need.items():
+                fade = float(np.clip((1.260 - Pw[v_, 2]) / 0.020, 0.0, 1.0))
+                Pw[v_] += nv_arr * min(push, 0.0065) * fade
+                pushed_v += 1
+
+    if pushed_v:
+        co = (Pw - omw[:3, 3]) @ omwi[:3, :3].T
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
+
+# ------------------------------------------------------------------ 6. Position Halo + Crystal Wing cleanly
 ha = bpy.data.objects["100 Aemeath | Head Accessories"]
 hme = ha.data
 hmw = np.array(ha.matrix_world)
@@ -163,29 +449,87 @@ for p in hme.polygons:
 if fx_v.any():
     hco = np.empty(len(hme.vertices) * 3, np.float64)
     hme.vertices.foreach_get("co", hco)
-    hco = hco.reshape(-1, 3)
-    hPw = hco @ hmw[:3, :3].T + hmw[:3, 3]
+    hPw = hco.reshape(-1, 3) @ hmw[:3, :3].T + hmw[:3, 3]
     Pfx = hPw[fx_v]
     cen = np.array([0.0, float(np.median(Pfx[:, 1])), float(np.median(Pfx[:, 2]))])
     hPw[fx_v] = cen + (Pfx - cen) * HALO_SCALE + np.array([0.0, HALO_DY, HALO_DZ])
-    hco_new = (hPw - hmw[:3, 3]) @ hmwi[:3, :3].T
-    hme.vertices.foreach_set("co", hco_new.ravel())
+    hme.vertices.foreach_set("co", ((hPw - hmw[:3, 3]) @ hmwi[:3, :3].T).ravel())
     hme.update()
 
-# ------------------------------------------------------------------ 3. Remove dark hat shadow from Barbara's hair
+# ------------------------------------------------------------------ 7. Restore & clean Barbara's No-Cap hair textures
 hair = bpy.data.objects["100 Aemeath | Barbara Hair"]
-nocap_df = os.path.join(GEN_TEX, "Barbara Summertime - No Cap_Hair_Diffuse.png")
-nocap_lm = os.path.join(GEN_TEX, "Barbara Summertime - No Cap_Hair_Lightmap.png")
-if os.path.exists(nocap_df) and os.path.exists(nocap_lm):
+nocap_df_p = os.path.join(GEN_TEX, "Barbara Summertime - No Cap_Hair_Diffuse.png")
+nocap_lm_p = os.path.join(GEN_TEX, "Barbara Summertime - No Cap_Hair_Lightmap.png")
+clean_hair_df_p = os.path.join(GEN_TEX, "Barbara Summertime - Clean No Cap_Hair_Diffuse.png")
+clean_hair_lm_p = os.path.join(GEN_TEX, "Barbara Summertime - Clean No Cap_Hair_Lightmap.png")
+
+if os.path.exists(nocap_df_p) and os.path.exists(nocap_lm_p):
+    with bpy.data.libraries.load(BARB_REF, link=False) as (src, dst):
+        dst.images = [n for n in src.images if "Tex_Hair_" in n and ("13796f2" in n or "f82485c" in n)]
+    cap_df_im = next((im for im in bpy.data.images if "13796f2" in im.name), None)
+    cap_lm_im = next((im for im in bpy.data.images if "f82485c" in im.name), None)
+
+    nc_df_im = bpy.data.images.load(nocap_df_p)
+    nc_lm_im = bpy.data.images.load(nocap_lm_p)
+    wh, hh = nc_df_im.size
+    df = np.empty(wh * hh * 4, np.float32); nc_df_im.pixels.foreach_get(df); df = df.reshape(hh, wh, 4)
+    lm = np.empty(wh * hh * 4, np.float32); nc_lm_im.pixels.foreach_get(lm); lm = lm.reshape(hh, wh, 4)
+
+    if cap_df_im and cap_lm_im and cap_df_im.size[:] == nc_df_im.size[:]:
+        cdf = np.empty(wh * hh * 4, np.float32); cap_df_im.pixels.foreach_get(cdf); cdf = cdf.reshape(hh, wh, 4)
+        clm = np.empty(wh * hh * 4, np.float32); cap_lm_im.pixels.foreach_get(clm); clm = clm.reshape(hh, wh, 4)
+
+        cap_mask = (lm[..., 1] - clm[..., 1]) > 0.12
+        orig_lum = 0.299 * cdf[..., 0] + 0.587 * cdf[..., 1] + 0.114 * cdf[..., 2]
+        dark_lines = dilate_mask(orig_lum < 0.58, 2)
+
+        lm_dil = dilate_mask(cap_mask, 10) & (~dark_lines)
+        fringe = lm_dil & (lm[..., 1] < 0.495) & (lm[..., 1] > 0.01)
+        rim3 = dilate_mask(cap_mask, 4) & (~cap_mask) & (~dark_lines) & (orig_lum > 0.58)
+        lm[fringe | rim3, 1] = 0.502
+
+        fill_mask = dilate_mask(cap_mask, 12) & (~dark_lines)
+        ys, xs = np.nonzero(fill_mask)
+        if len(ys):
+            y0, y1 = max(int(ys.min()) - 4, 0), min(int(ys.max()) + 5, hh)
+            x0, x1 = max(int(xs.min()) - 4, 0), min(int(xs.max()) + 5, wh)
+            sub_m = fill_mask[y0:y1, x0:x1]
+            sub_c = df[y0:y1, x0:x1, :3].copy()
+            rb = (np.arange(y1 - y0)[:, None] + np.arange(x1 - x0)[None, :]) & 1
+            m_even, m_odd = sub_m & (rb == 0), sub_m & (rb == 1)
+            for mh in (m_even, m_odd):
+                mh[0, :] = mh[-1, :] = mh[:, 0] = mh[:, -1] = False
+            omega = 1.82
+            for _ in range(350):
+                for m_half in (m_even, m_odd):
+                    avg = 0.25 * (sub_c[:-2, 1:-1] + sub_c[2:, 1:-1] + sub_c[1:-1, :-2] + sub_c[1:-1, 2:])
+                    mh = m_half[1:-1, 1:-1]
+                    sub_c[1:-1, 1:-1][mh] = (1.0 - omega) * sub_c[1:-1, 1:-1][mh] + omega * avg[mh]
+            df[y0:y1, x0:x1, :3] = np.clip(sub_c, 0.0, 1.0)
+
+    for arr, outp, cs in ((df, clean_hair_df_p, 'sRGB'), (lm, clean_hair_lm_p, 'Non-Color')):
+        oim = bpy.data.images.new(os.path.basename(outp), wh, hh, alpha=True)
+        oim.colorspace_settings.name = cs
+        oim.pixels.foreach_set(arr.ravel())
+        oim.filepath_raw = outp
+        oim.file_format = 'PNG'
+        oim.save()
+        bpy.data.images.remove(oim)
+
+    bpy.data.images.remove(nc_df_im)
+    bpy.data.images.remove(nc_lm_im)
+    if cap_df_im: bpy.data.images.remove(cap_df_im)
+    if cap_lm_im: bpy.data.images.remove(cap_lm_im)
+
+    dfi = bpy.data.images.load(clean_hair_df_p)
+    dfi.colorspace_settings.name = 'sRGB'
+    dfi.alpha_mode = 'CHANNEL_PACKED'
+    lmi = bpy.data.images.load(clean_hair_lm_p)
+    lmi.colorspace_settings.name = 'Non-Color'
+    lmi.alpha_mode = 'CHANNEL_PACKED'
     for s in hair.material_slots:
         m = s.material
-        if m and "Hat Shadow" in m.name:
-            dfi = bpy.data.images.load(nocap_df)
-            dfi.colorspace_settings.name = 'sRGB'
-            dfi.alpha_mode = 'CHANNEL_PACKED'
-            lmi = bpy.data.images.load(nocap_lm)
-            lmi.colorspace_settings.name = 'Non-Color'
-            lmi.alpha_mode = 'CHANNEL_PACKED'
+        if m and ("Hat Shadow" in m.name or "No Cap" in m.name):
             for n in m.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image:
                     if 'Diffuse' in n.name:
@@ -194,7 +538,7 @@ if os.path.exists(nocap_df) and os.path.exists(nocap_lm):
                         n.image = lmi
             m.name = m.name.replace(" (Aemeath - Hat Shadow)", "")
 
-# ------------------------------------------------------------------ 4. Tuck Barbara Neck cleanly inside black choker
+# ------------------------------------------------------------------ 8. Tuck Barbara Neck cleanly inside black choker
 neck = bpy.data.objects["100 Aemeath | Barbara Neck"]
 nme = neck.data
 nmw = np.array(neck.matrix_world)
@@ -239,10 +583,9 @@ if c_tris:
     if tucked:
         nme.vertices.foreach_set("co", ((nPw - nmw[:3, 3]) @ nmwi[:3, :3].T).ravel())
         nme.update()
-        log(f"Tucked {tucked} Barbara Neck vertices inside collar")
 
 
-# ------------------------------------------------------------------ 5. Trim unused slots/materials & deduplicate images
+# ------------------------------------------------------------------ 9. Trim unused slots/materials & deduplicate images
 def iter_gn_inputs(mod):
     if mod.type != 'NODES' or not mod.node_group:
         return
@@ -374,7 +717,6 @@ def collect_nt_imgs(nt):
         elif n.type == 'GROUP' and n.node_tree:
             collect_nt_imgs(n.node_tree)
 
-
 for m in active_mats:
     collect_nt_imgs(m.node_tree)
 
@@ -390,7 +732,7 @@ bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
 log("SAVED polished blend:", OUT_BLEND)
 
 
-# ------------------------------------------------------------------ 6. Render turnaround PNG
+# ------------------------------------------------------------------ 10. Render turnaround PNG
 def pack_tiles(tiles, margin=40, gap=60, thr=0.02):
     crops, rows = [], []
     for t in tiles:
