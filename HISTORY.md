@@ -98,12 +98,14 @@
   - Remapped UE4 `Bip001*` core bones and vertex groups to Genshin `Bip001 ...` names, dropped 16 unweighted prop/camera/case
     bones, preserved 186 extra cloth/skirt/ribbon/accessory bones, replaced WuWa vertex colour `PSKVTXCOL_0` with Genshin
     `Col`, and fitted the outfit onto Barbara (`scale 0.9759`, `Lady` hip-fill profile, `RIGID` head accessories).
-  - Post-build polish (`polish_aemeath.py`): removed Aemeath's asymmetric 17-vert 3D shoulder mole island, reassigned all
-    684 missed groin/inner-thigh and 210 Body `RGID == 0` skin faces to Barbara's skin materials, cleaned WuWa's baked
-    grey back/groin anatomical diffuse dirt and normalized bare-skin lightmaps, welded 425 coincident bare-skin UV-seam
-    vertices (spine, armholes, groin) before clamped Taubin + region-split spatial Gaussian normal smoothing (left/right
-    legs separated so inner thighs never cross-bleed), tucked hidden bare-skin vertices beneath the upper collar plate
-    and lifted front collar pendant tabs & lapel tips cleanly off the chest (+2.8 mm), erased residual cap-shadow
-    inpaint lines on Barbara's hair crown via dilated harmonic inpainting + Lightmap.G fringe cleanup, seated the
-    glowing halo and left crystal wing cleanly behind Barbara's twin drills, tucked Barbara's neck inside the choker,
-    deduplicated packed textures, scrubbed all private paths (`0` hits), and verified portability + posed deformation.
+  - Post-build polish (`polish_aemeath.py`): removed Aemeath's asymmetric 17-vert 3D shoulder mole island, reassigned
+    ground-truth `RGID == 0` skin faces (strict 100% on `Body` to protect black bust-cup piping, >=75% on `Dress` to
+    catch all 651 missed groin/inner-thigh faces), cleaned WuWa's baked grey back/groin anatomical diffuse dirt and
+    normalized bare-skin lightmaps, welded coincident bare-skin UV-seam vertices (spine, armholes, groin) before
+    bust-rim-guarded clamped Taubin + region-split spatial Gaussian normal smoothing (L/R legs separated), tucked hidden
+    bare-skin vertices beneath the upper collar plate, lifted the two hanging gold pendant tabs with a single continuous
+    C1 spatial field (keeping the gold V-brooch, rivets, bow, outer lapels and glowing chest heart 100% intact and
+    unsplit), erased residual cap-shadow inpaint lines on Barbara's hair crown via dilated harmonic inpainting +
+    Lightmap.G fringe cleanup, cleaned Barbara's Neck diffuse/lightmap and restricted the neck tuck strictly inside the
+    opaque choker band (unpinched upper neck and V-notch), seated the halo and crystal wing behind her twin drills,
+    deduplicated packed textures (49.1 MB), scrubbed all private paths (`0` hits), and verified portability + posed rig.

@@ -131,7 +131,8 @@ for p in me.polygons:
     vs = [uv[li].uv[1] for li in p.loop_indices]
     uc, vc = float(np.mean(us)), float(np.mean(vs))
     samples = [rg[int(v * h) % h, int(u * w) % w] for u, v in list(zip(us, vs)) + [(uc, vc)]]
-    if sum(1 for s in samples if s == 0) >= len(samples) * 0.5:
+    thr = 0.99 if is_body else 0.75
+    if sum(1 for s in samples if s == 0) >= len(samples) * thr:
         if is_body and p.material_index != slot_skin_body:
             p.material_index = slot_skin_body
             reassigned_body += 1
@@ -280,6 +281,14 @@ over = dlen > max_m
 if over.any():
     co[over] = co_orig[over] + delta_co[over] * (max_m / dlen[over])[:, None]
 
+Pw_orig = co_orig @ omw[:3, :3].T + omw[:3, 3]
+Pw_cur = co @ omw[:3, :3].T + omw[:3, 3]
+bust_guard = skin_v & (Pw_orig[:, 2] > 1.11) & (Pw_orig[:, 2] < 1.215) & (Pw_orig[:, 1] < -0.055)
+pulled_back = bust_guard & ((Pw_cur[:, 1] - Pw_orig[:, 1]) > 0.0004)
+if pulled_back.any():
+    Pw_cur[pulled_back, 1] = Pw_orig[pulled_back, 1] + 0.0004
+    co = (Pw_cur - omw[:3, 3]) @ omwi[:3, :3].T
+
 me.vertices.foreach_set("co", co.ravel())
 me.update()
 
@@ -342,96 +351,41 @@ if collar_plate_tris:
             continue
         n_w = sm[v_] @ omw[:3, :3].T
         n_w /= max(float(np.linalg.norm(n_w)), 1e-9)
-        h_in = cp_bvh.ray_cast(Vector(p + n_w * 0.004), Vector(-n_w), 0.022)
+        h_in = cp_bvh.ray_cast(Vector(p + n_w * 0.010), Vector(-n_w), 0.028)
         if h_in[0] is not None:
             dist_to_collar = float((Vector(p) - h_in[0]).dot(Vector(n_w)))
-            if dist_to_collar > -0.0035:
-                Pw[v_] -= n_w * (dist_to_collar + 0.0035)
+            if dist_to_collar > -0.0045:
+                Pw[v_] -= n_w * (dist_to_collar + 0.0045)
                 tucked_sk += 1
     if tucked_sk:
         co = (Pw - omw[:3, 3]) @ omwi[:3, :3].T
         me.vertices.foreach_set("co", co.ravel())
         me.update()
 
-me.calc_loop_triangles()
-sk_chest_tris = [list(t.vertices) for t in me.loop_triangles
-                 if t.material_index in skin_slots
-                 and 1.15 < Pw[list(t.vertices)].mean(0)[2] < 1.32
-                 and Pw[list(t.vertices)].mean(0)[1] < 0.03]
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
-if sk_chest_tris:
-    chest_bvh = BVHTree.FromPolygons([Vector(v) for v in Pw], sk_chest_tris, all_triangles=True)
-    par_ns = list(range(nv))
-    def f_ns(x):
-        while par_ns[x] != x:
-            par_ns[x] = par_ns[par_ns[x]]
-            x = par_ns[x]
-        return x
-    for p in me.polygons:
-        if p.material_index not in skin_slots:
-            vs = list(p.vertices)
-            for v_ in vs[1:]:
-                a, b = f_ns(vs[0]), f_ns(v_)
-                if a != b:
-                    par_ns[a] = b
+fx_mat_slots = {i for i, s in enumerate(outfit.material_slots) if s.material and "Fx" in s.material.name}
+pendant_cand = np.zeros(nv, bool)
+for p in me.polygons:
+    if p.material_index not in skin_slots and p.material_index not in fx_mat_slots:
+        for v_ in p.vertices:
+            pendant_cand[v_] = True
 
-    ns_islands = defaultdict(set)
-    for p in me.polygons:
-        if p.material_index not in skin_slots:
-            ns_islands[f_ns(p.vertices[0])].update(p.vertices)
-
-    CLR_TARGET = 0.0028
-    pushed_v = 0
-    for root, vs in ns_islands.items():
-        vs_list = list(vs)
-        P_isl = Pw[vs_list]
-        if not ((P_isl[:, 2].min() < 1.236) and (P_isl[:, 2].max() > 1.195) and (P_isl[:, 1].min() < -0.018) and (np.abs(P_isl[:, 0]).min() < 0.088)):
-            continue
-        if len(vs_list) > 500:
-            continue
-        need, max_pen, avg_dir = {}, 0.0, np.zeros(3, np.float64)
-        for v_ in vs_list:
-            p = Pw[v_]
-            if not (1.185 < p[2] < 1.258 and p[1] < -0.015 and abs(p[0]) < 0.092):
-                continue
-            if p[2] < 1.205 and abs(p[0]) > 0.038:
-                continue
-            loc, nrm, _, dist = chest_bvh.find_nearest(Vector(p))
-            if loc is None or dist > 0.022:
-                continue
-            nv_arr = np.array([nrm.x, nrm.y, nrm.z], np.float64)
-            if nv_arr[1] > 0.25:
-                continue
-            sd = float((Vector(p) - loc).dot(nrm))
-            if sd < CLR_TARGET:
-                push = CLR_TARGET - sd
-                if push < 0.015:
-                    need[v_] = (push, nv_arr)
-                    if push > max_pen:
-                        max_pen = push
-                    avg_dir += nv_arr * push
-
-        if not need:
-            continue
-        ad_len = float(np.linalg.norm(avg_dir))
-        avg_dir = avg_dir / ad_len if ad_len > 1e-9 else np.array([0.0, -0.85, 0.52], np.float64)
-
-        if len(vs_list) <= 80 and P_isl[:, 2].max() < 1.262 and P_isl[:, 1].max() < -0.005:
-            shift = avg_dir * min(max_pen, 0.0065)
-            for v_ in vs_list:
-                fade = float(np.clip((1.262 - Pw[v_, 2]) / 0.022, 0.0, 1.0))
-                Pw[v_] += shift * fade
-                pushed_v += 1
-        else:
-            for v_, (push, nv_arr) in need.items():
-                fade = float(np.clip((1.260 - Pw[v_, 2]) / 0.020, 0.0, 1.0))
-                Pw[v_] += nv_arr * min(push, 0.0065) * fade
-                pushed_v += 1
-
-    if pushed_v:
-        co = (Pw - omw[:3, 3]) @ omwi[:3, :3].T
-        me.vertices.foreach_set("co", co.ravel())
-        me.update()
+cand_idx = np.where(pendant_cand)[0]
+P_c = Pw[cand_idx]
+ax_c = np.abs(P_c[:, 0])
+fz = smoothstep(1.242, 1.216, P_c[:, 2]) * smoothstep(1.198, 1.209, P_c[:, 2])
+fx = smoothstep(0.005, 0.013, ax_c) * smoothstep(0.046, 0.036, ax_c)
+fy = smoothstep(-0.025, -0.042, P_c[:, 1])
+w_pend = fz * fx * fy
+moved_pend = w_pend > 1e-4
+if moved_pend.any():
+    Pw[cand_idx[moved_pend]] += w_pend[moved_pend][:, None] * np.array([0.0, -0.0058, 0.0024], np.float64)
+    co = (Pw - omw[:3, 3]) @ omwi[:3, :3].T
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
 
 # ------------------------------------------------------------------ 6. Position Halo + Crystal Wing cleanly
 ha = bpy.data.objects["100 Aemeath | Head Accessories"]
@@ -538,9 +492,32 @@ if os.path.exists(nocap_df_p) and os.path.exists(nocap_lm_p):
                         n.image = lmi
             m.name = m.name.replace(" (Aemeath - Hat Shadow)", "")
 
-# ------------------------------------------------------------------ 8. Tuck Barbara Neck cleanly inside black choker
+# ------------------------------------------------------------------ 8. Clean Barbara Neck texture & gentle choker-only tuck
 neck = bpy.data.objects["100 Aemeath | Barbara Neck"]
 nme = neck.data
+
+nk_df = bpy.data.images.get("Barbara Summertime - Neck No Choker_Diffuse.png")
+nk_lm = bpy.data.images.get("Barbara Summertime - Neck No Choker_Lightmap.png")
+if nk_df:
+    wn, hn = nk_df.size
+    npx = np.empty(wn * hn * 4, np.float32); nk_df.pixels.foreach_get(npx); npx = npx.reshape(hn, wn, 4)
+    nuv = nme.uv_layers[0].data
+    us = [nuv[li].uv[0] for p in nme.polygons for li in p.loop_indices]
+    vs = [nuv[li].uv[1] for p in nme.polygons for li in p.loop_indices]
+    x0, x1 = max(int(min(us) * wn) - 16, 0), min(int(max(us) * wn) + 16, wn)
+    y0, y1 = max(int(min(vs) * hn) - 16, 0), min(int(max(vs) * hn) + 16, hn)
+    NECK_CLEAN = np.array([0.955, 0.854, 0.786], np.float32)
+    sub = npx[y0:y1, x0:x1, :3]
+    is_clean = (sub[..., 0] > 0.88) & (sub[..., 1] > 0.76) & (sub[..., 2] > 0.68) & ((sub[..., 0] - sub[..., 2]) > 0.09)
+    delta = np.where(is_clean[..., None], np.clip(sub - NECK_CLEAN, -0.025, 0.015) * 0.35, 0.0)
+    npx[y0:y1, x0:x1, :3] = np.clip(NECK_CLEAN + delta, 0.0, 1.0)
+    nk_df.pixels.foreach_set(npx.ravel()); nk_df.pack()
+if nk_lm:
+    wn, hn = nk_lm.size
+    lpx = np.empty(wn * hn * 4, np.float32); nk_lm.pixels.foreach_get(lpx); lpx = lpx.reshape(hn, wn, 4)
+    lpx[y0:y1, x0:x1, 0], lpx[y0:y1, x0:x1, 1], lpx[y0:y1, x0:x1, 2], lpx[y0:y1, x0:x1, 3] = 0.0, 0.502, 0.0, 1.0
+    nk_lm.pixels.foreach_set(lpx.ravel()); nk_lm.pack()
+
 nmw = np.array(neck.matrix_world)
 nmwi = np.linalg.inv(nmw)
 nco = np.empty(len(nme.vertices) * 3, np.float64)
@@ -552,7 +529,7 @@ me.calc_loop_triangles()
 c_tris = [list(tri.vertices) for tri in me.loop_triangles
           if tri.material_index not in skin_slots
           and max(oPw[v_, 2] for v_ in tri.vertices) > 1.22
-          and min(oPw[v_, 2] for v_ in tri.vertices) < 1.36]
+          and min(oPw[v_, 2] for v_ in tri.vertices) < 1.33]
 
 if c_tris:
     cbvh = BVHTree.FromPolygons([Vector(v) for v in oPw], c_tris, all_triangles=True)
@@ -560,26 +537,24 @@ if c_tris:
     ax, ay = float(np.median(shaft[:, 0])), float(np.median(shaft[:, 1]))
     tucked = 0
     for i, p in enumerate(nPw):
-        if p[2] > 1.325:
+        if p[2] > 1.296:
+            continue
+        if abs(p[0]) < 0.016 and p[1] < -0.02 and p[2] > 1.272:
             continue
         rad = np.array([p[0] - ax, p[1] - ay, 0.0])
         rn = float(np.linalg.norm(rad))
         if rn < 1e-4:
             continue
         u = rad / rn
-        h_in = cbvh.ray_cast(Vector(p + u * 0.020), Vector(-u), 0.035)
-        _, _, _, dist_near = cbvh.find_nearest(Vector(p))
-        target_r = None
+        h_in = cbvh.ray_cast(Vector(p + u * 0.015), Vector(-u), 0.028)
         if h_in[0] is not None:
-            target_r = float(np.hypot(h_in[0].x - ax, h_in[0].y - ay)) - 0.0045
-        elif dist_near is not None and dist_near < 0.012 and p[2] < 1.312:
-            target_r = rn - 0.0045
-        if target_r is not None and rn > target_r:
-            fade = float(np.clip((1.325 - p[2]) / 0.013, 0.0, 1.0))
-            new_r = rn * (1.0 - fade) + max(target_r, 0.018) * fade
-            nPw[i, 0] = ax + u[0] * new_r
-            nPw[i, 1] = ay + u[1] * new_r
-            tucked += 1
+            target_r = float(np.hypot(h_in[0].x - ax, h_in[0].y - ay)) - 0.0030
+            if rn > target_r:
+                fade = float(np.clip((1.296 - p[2]) / 0.016, 0.0, 1.0))
+                new_r = rn * (1.0 - fade) + max(target_r, 0.020) * fade
+                nPw[i, 0] = ax + u[0] * new_r
+                nPw[i, 1] = ay + u[1] * new_r
+                tucked += 1
     if tucked:
         nme.vertices.foreach_set("co", ((nPw - nmw[:3, 3]) @ nmwi[:3, :3].T).ravel())
         nme.update()
