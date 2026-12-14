@@ -1,8 +1,8 @@
 # Barbara Swapped Clothes
 
-Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **97 other characters**, plus her own two
-outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon shader set up. The outfits are those of the
-female characters: girls, tall women and kids.
+Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **98 other characters** (Genshin Impact plus
+Wuthering Waves' Aemeath), plus her own two outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon
+shader set up. The outfits are those of the female characters: girls, tall women and kids.
 
 - Tall-woman and kid outfits are refitted to Barbara's skeleton. **Every** outfit (same body type too) is then
   reshaped to Barbara's own body surface, measured on her Summertime model: bust, stomach, waist, hips, legs, arms and
@@ -75,6 +75,10 @@ The same files come as zips on the [Releases page](../../releases/tag/v1.0): `Ba
 **058 — Nahida** ([.blend](Barbara%20Swaps/058%20Nahida.blend))
 
 ![Nahida](Barbara%20Swaps/058%20Nahida.png)
+
+**100 — Aemeath** ([.blend](Barbara%20Swaps/100%20Aemeath.blend))
+
+![Aemeath](Barbara%20Swaps/100%20Aemeath.png)
 
 ## All outfits
 
@@ -179,6 +183,7 @@ The same files come as zips on the [Releases page](../../releases/tag/v1.0): `Ba
 | 097 | Prune | [.blend](Barbara%20Swaps/097%20Prune.blend) · [turnaround](Barbara%20Swaps/097%20Prune.png) | kid → refit + body fit (GIMI dump, rebuilt rig) |
 | 098 | Sandrone | [.blend](Barbara%20Swaps/098%20Sandrone.blend) · [turnaround](Barbara%20Swaps/098%20Sandrone.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
 | 099 | Zibai | [.blend](Barbara%20Swaps/099%20Zibai.blend) · [turnaround](Barbara%20Swaps/099%20Zibai.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
+| 100 | Aemeath | [.blend](Barbara%20Swaps/100%20Aemeath.blend) · [turnaround](Barbara%20Swaps/100%20Aemeath.png) | Wuthering Waves → refit + body fit + Festivity shader |
 
 Not included: —.
 
@@ -186,6 +191,11 @@ Characters newer than the GI-Assets collection come from GI-Model-Importer-Asset
 Those dumps have no skeleton: bone names were recovered by matching each bone's weighted vertex centre to the shared
 Genshin skeleton of its body type, then rebuilt. They also have no shadow ramps, so a neutral ramp is used.
 Columbina's face mask, Aino's mechanical arm and the characters' effect meshes are left out.
+
+**100 — Aemeath** comes from Wuthering Waves (UE4 FBX): her skeleton was remapped to Genshin `Bip001` naming while keeping
+all cloth, ribbon and head-accessory chains, her `_D` / `_FTM` / `_RGID` / `_N` maps were converted into Festivity v3.4
+Diffuse / Lightmap / Normalmap textures with a neutral shadow ramp and Barbara's skin shading, and her glowing halo,
+crystal wing and hair clip were fitted to Barbara's head.
 
 ## How it was made
 
@@ -196,8 +206,10 @@ Columbina's face mask, Aino's mechanical arm and the characters' effect meshes a
 
 ## Credits
 
-- Genshin Impact characters and assets © HoYoverse / miHoYo. This is a non-commercial fan project.
+- Genshin Impact characters and assets © HoYoverse / miHoYo. Wuthering Waves character Aemeath and assets © Kuro Games.
+  This is a non-commercial fan project.
 - Character models and textures: [GI-Assets](https://github.com/zeroruka/GI-Assets) by zeroruka; newer characters
-  from [GI-Model-Importer-Assets](https://github.com/SilentNightSound/GI-Model-Importer-Assets) by SilentNightSound.
+  from [GI-Model-Importer-Assets](https://github.com/SilentNightSound/GI-Model-Importer-Assets) by SilentNightSound;
+  Aemeath FBX pack by nekopixil.
 - Toon shader: [Festivity's Blender miHoYo shaders](https://github.com/festivize/Blender-miHoYo-Shaders); setup via
   [HoYoverse Setup Wizard](https://github.com/michael-gh1/Addons-And-Tools-For-Blender-miHoYo-Shaders).

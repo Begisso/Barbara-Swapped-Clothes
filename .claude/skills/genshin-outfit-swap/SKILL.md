@@ -10,7 +10,7 @@ after many rounds of fixes ("males are all failed. Remove males and boys"), and 
 them went too: men's fit passes and size cap, the unsmoothed men's fit and torso flattening, the men's skin mask and
 muscle-texture flattening, skin projection onto her surface, palm roll, men's thumb bones, palm/fingertip repairs,
 per-character tables for men. Don't build Male/Boy donors (types in `profiles7.json`) unless the user asks again.
-What is said about men below is history. The 99 outfits are numbered 001-099 (`numbering99.json`).
+What is said about men below is history. The 100 outfits are numbered 001-100 (`numbering99.json`).
 
 All Blender work is headless: `blender -b file.blend --python script.py -- args`. The source `.blend` files are **only read**.
 Results are always saved to new files. Never overwrite a file the user has saved since our last build: compare
@@ -510,3 +510,14 @@ that came through back toward the body. Only hidden points, only as far as the f
   - Full 99-outfit rebuild, 99-outfit front/back visual QA, path scrub (`run_scrub.py`), release zips + GitHub push.
   - Nahida waist seam (`build_lineup.py`): Nahida-only stitch pinning the 87 coincident donor vertex pairs between upper
     white bodice and lower petal skirt (`bb_p0`) with a C1 upward blend so the top adapts seamlessly to the skirt.
+- **2026-12-14**: **100 Aemeath** (Wuthering Waves UE4 FBX → Festivity v3.4 shader pipeline, `stage_aemeath.py` + `polish_aemeath.py`):
+  - WuWa texture channel mapping: `_D.A` on cloth (`Up01`/`Down01`) is NOT opacity (`> 0.70` = cyan/pink emission); only
+    `Fx01_D.A` is alpha-cutout (`Transparency Cutoff = 0.3333`). `_FTM` encodes translucency (`R`), metallic/specular (`G`),
+    and shadow AO centered at `0.49` (`B` → Genshin Lightmap `G`). `_N` is DirectX tangent XY (`flip_y=True`, reconstruct Z)
+    with roughness in `A`. `_RGID == 0` marks bare skin on both `Up01` and `Down01`.
+  - `neutral_ramp.png` Lightmap Alpha bands: `1.0` = peach skin (rows 6/16), `0.0 / 0.3 / 0.5 / 0.7` = cool lilac-grey.
+    Always keep white cloth off `1.0` so white fabric shadows stay crisp cool lilac rather than peach.
+  - High-poly WuWa bare skin needs volume-preserving Taubin smoothing (boundaries pinned) + spatial Gaussian custom-normal
+    smoothing (`σ = 4.5 cm` torso, `2.5 cm` leg) after `bodyfit4` so sculpted collarbone/scapula normals and fine-grid fit
+    ripples shade as smooth anime cel-skin matching Barbara's face and neck.
+  - Added `'Aemeath'` to `RIGID` in `build_lineup.py` and `"Aemeath": "Lady"` to `profiles7.json` / `"100"` to `numbering99.json`.

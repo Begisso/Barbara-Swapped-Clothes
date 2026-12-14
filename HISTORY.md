@@ -89,3 +89,18 @@
   - All 99 outfits rebuilt (`99/99 ok`), visually checked front and back, scrubbed of private paths, and re-published.
   - **Nahida waist seam** (058 Nahida): stitched the 87 coincident donor vertex pairs where the upper white bodice met
     the lower petal skirt (with a C1 smoothstep blend up the bodice) so the top part adapts seamlessly to the skirt.
+- **2026-12-14**: **100 Aemeath** (Wuthering Waves cross-game outfit swap):
+  - Converted Aemeath's UE4 FBX and PBR/toon textures (`_D`, `_FTM`, `_RGID`, `_N`) into HoYoverse/Festivity v3.4
+    Diffuse / Lightmap / Normalmap sets (`stage_aemeath.py`) with a neutral shadow ramp: `RGID == 0` bare skin on both
+    `Up01` and `Down01` mapped to Lightmap Alpha `1.0` (peach skin row, handed off to Barbara's skin shading via `skinfix`),
+    white cloth/stocking/gloves mapped to `0.0` (cool lilac shadow row), gold metallics (`LM.R > 0.9`) to Festivity matcap,
+    emissive cyan/pink accents via diffuse alpha emission, and `Fx01` crystal/hologram pieces via alpha cutout.
+  - Remapped UE4 `Bip001*` core bones and vertex groups to Genshin `Bip001 ...` names, dropped 16 unweighted prop/camera/case
+    bones, preserved 186 extra cloth/skirt/ribbon/accessory bones, replaced WuWa vertex colour `PSKVTXCOL_0` with Genshin
+    `Col`, and fitted the outfit onto Barbara (`scale 0.9759`, `Lady` hip-fill profile, `RIGID` head accessories).
+  - Post-build polish (`polish_aemeath.py`): volume-preserving Taubin smoothing on interior bare-skin vertices (boundaries
+    pinned) + spatial Gaussian custom-normal smoothing (removes WuWa sculpted collarbone/scapula cel-shadow islands and
+    high-poly `bodyfit4` ripples), positioned the glowing halo and left crystal wing behind Barbara's twin drills/scrunchies
+    while keeping the feather clip on her left bangs, restored clean No-Cap hair textures, tucked Barbara's neck cleanly
+    inside the black choker, deduplicated packed textures, scrubbed all private machine paths (`0` hits) and verified
+    `--factory-startup` portability + posed rig deformation.
