@@ -1,6 +1,6 @@
 # Barbara Swapped Clothes
 
-Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **98 other characters** (Genshin Impact plus
+Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **105 other characters** (Genshin Impact plus
 Wuthering Waves' Aemeath), plus her own two outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon
 shader set up. The outfits are those of the female characters: girls, tall women and kids.
 
@@ -184,6 +184,13 @@ The same files come as zips on the [Releases page](../../releases/tag/v1.0): `Ba
 | 098 | Sandrone | [.blend](Barbara%20Swaps/098%20Sandrone.blend) · [turnaround](Barbara%20Swaps/098%20Sandrone.png) | same body type as Barbara (exact skeleton) → body fit (GIMI dump, rebuilt rig) |
 | 099 | Zibai | [.blend](Barbara%20Swaps/099%20Zibai.blend) · [turnaround](Barbara%20Swaps/099%20Zibai.png) | tall woman → refit + body fit (GIMI dump, rebuilt rig) |
 | 100 | Aemeath | [.blend](Barbara%20Swaps/100%20Aemeath.blend) · [turnaround](Barbara%20Swaps/100%20Aemeath.png) | Wuthering Waves → refit + body fit + Festivity shader |
+| 101 | Anastasya | [.blend](Barbara%20Swaps/101%20Anastasya.blend) · [turnaround](Barbara%20Swaps/101%20Anastasya.png) | tall woman → refit + body fit |
+| 102 | Danica | [.blend](Barbara%20Swaps/102%20Danica.blend) · [turnaround](Barbara%20Swaps/102%20Danica.png) | tall woman → refit + body fit |
+| 103 | La Signora (Crimson Witch) | [.blend](Barbara%20Swaps/103%20La%20Signora%20%28Crimson%20Witch%29.blend) · [turnaround](Barbara%20Swaps/103%20La%20Signora%20%28Crimson%20Witch%29.png) | tall woman (boss PMX) → refit + body fit + Festivity shader |
+| 104 | Rhinedottir | [.blend](Barbara%20Swaps/104%20Rhinedottir.blend) · [turnaround](Barbara%20Swaps/104%20Rhinedottir.png) | tall woman → refit + body fit |
+| 105 | Ronova | [.blend](Barbara%20Swaps/105%20Ronova.blend) · [turnaround](Barbara%20Swaps/105%20Ronova.png) | same body type, taller rig → refit + body fit |
+| 106 | Vesna | [.blend](Barbara%20Swaps/106%20Vesna.blend) · [turnaround](Barbara%20Swaps/106%20Vesna.png) | same body type as Barbara (exact skeleton) → body fit |
+| 107 | Vodyanitsa | [.blend](Barbara%20Swaps/107%20Vodyanitsa.blend) · [turnaround](Barbara%20Swaps/107%20Vodyanitsa.png) | same body type as Barbara (exact skeleton) → body fit |
 
 Not included: —.
 
@@ -196,6 +203,13 @@ Columbina's face mask, Aino's mechanical arm and the characters' effect meshes a
 all cloth, ribbon and head-accessory chains, her `_D` / `_FTM` / `_RGID` / `_N` maps were converted into Festivity v3.4
 Diffuse / Lightmap / Normalmap textures with a neutral shadow ramp and Barbara's skin shading, and her glowing halo,
 crystal wing and hair clip were fitted to Barbara's head.
+
+**101–107** add six Genshin Impact 6.x FBX models (Anastasya, Danica, Rhinedottir, Ronova, Vesna, Vodyanitsa) staged
+directly from their authentic Material JSONs and 256×20 Shadow Ramps into Festivity v3.4 (with smooth alpha-blended
+gauzes/veils/ribbons and double-sided iridescent stained-glass wings on Vesna; elf/fin ears, Vodyanitsa's mermaid tail
+and floating shoulder/thigh tattoo decals removed), plus **103 — La Signora (Crimson Witch)** from her Phase 2 boss
+PMX with soaring crimson moth wings and a C1-compressed floor-length gown (her moth mask, horns and whip/butterfly props
+excluded).
 
 ## How it was made
 
@@ -210,6 +224,6 @@ crystal wing and hair clip were fitted to Barbara's head.
   This is a non-commercial fan project.
 - Character models and textures: [GI-Assets](https://github.com/zeroruka/GI-Assets) by zeroruka; newer characters
   from [GI-Model-Importer-Assets](https://github.com/SilentNightSound/GI-Model-Importer-Assets) by SilentNightSound;
-  Aemeath FBX pack by nekopixil.
+  Aemeath FBX pack by nekopixil; Genshin 6.x NPC/Avatar FBX packs by hiragara; Crimson Witch of Flames PMX by Kemono Fantia.
 - Toon shader: [Festivity's Blender miHoYo shaders](https://github.com/festivize/Blender-miHoYo-Shaders); setup via
   [HoYoverse Setup Wizard](https://github.com/michael-gh1/Addons-And-Tools-For-Blender-miHoYo-Shaders).

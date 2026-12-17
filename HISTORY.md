@@ -113,3 +113,30 @@
     (`z = 1.202`, blended `Bip001 Neck` → `Bip001 Spine2` weights, closing the throat gap behind the V-notch gem),
     seated the halo and crystal wing behind her twin drills, deduplicated packed textures (49.1 MB), scrubbed all
     private paths (`0` hits), and verified portability + posed rig.
+- **2026-12-17**: **101 Anastasya** through **107 Vodyanitsa** (6 Genshin Impact 6.x FBX models + La Signora Crimson Witch Phase 2 PMX → 107 total):
+  - Built `stage_hiragara.py` for Genshin 6.x FBX + Material JSON + authentic 256×20 Shadow Ramp models: splits
+    cross-material edges and welds strictly per `(material_index, bone_class)` so hair never fuses with cloth/accessories;
+    maps `Bone_Hair*` / `Bone_Ear0*` / `Bone_Plume*` / `Bone_Hat*` / `Bone_HeadFabric*` / `Bone_Tail*` to standard Genshin
+    `+` conventions while preserving character-specific head-accessory and cape/veil chains (Danica's back Vision hairpin,
+    Rhinedottir's hood lining & floating golden sun halo, Ronova's scalloped back veil & crimson back head crest, Vesna's
+    teal hair bow & ribbons, Anastasya's earrings & outfit-scaled back ribbons); removes elf/fin ears and Vodyanitsa's
+    mermaid tail/hip fins; wires Unity `SrcAlpha`/`OneMinusSrcAlpha` translucent gauzes, veils and musical-note ribbons
+    as smooth alpha-blend Festivity materials without outlines; duplicates Vesna's 428 single-sided stained-glass wing
+    triangles with flipped normals for clean double-sided rainbow back views.
+  - Built `stage_cwof.py` for **103 La Signora (Crimson Witch)** (PMX 2.0): parses PMX geometry/bones/weights directly,
+    splits donor face/hair/moth-mask/horns before welding, maps upper-body bones to `Bip001` with synthetic Lady leg bones
+    and deduplicated wing chains, C1-compresses the floor-length gown below `z = 1.0` to touch `z = 0.0`, swaps Body
+    lightmap alpha `0.31 ↔ 1.0` for peach skin shading, and excludes weapon/skill props (`whip.pmx`, `butterfly.pmx`).
+  - General pipeline upgrades: guarded `headacc.lower_back_collar` so wings, floating halos, and veils are never squashed
+    down to collar height (fixing La Signora's moth wings, Rhinedottir's golden sun halo, Ronova's crimson wings, and
+    Vesna's fairy wings); added Genshin 6.x partial-`Face` height check (`dsz[2] < 0.12`) in `fit_head_accessories` so
+    head accessories keep true anime head scale (`1/s`) instead of clamping to `1.45×`; updated `headacc.drop_loose` to
+    seat mirror-twin hairpins onto hair rather than deleting one side on asymmetrical bangs (restoring both of Ronova's
+    crimson temple clips); extended `skinfix.py` to `Body01`/`Dress01` (matching Vodyanitsa's shoulders, back, hands, and
+    bare legs to Barbara's skin) with `STOCKINGS['Vesna'] = 0.85` to preserve Vesna's white stockings; auto-zoomed
+    `render_turnaround` for wide wings and tall halos/cloaks.
+  - Post-build polish (`polish_new7.py`): removed Vodyanitsa's two floating cyan floral tattoo decal overlay islands
+    (left shoulder 46v, left thigh 29v — continuous Barbara skin beneath), lifted her right-front white flower `+11 mm`
+    above Barbara's eyebrow, deduplicated packed textures across all 7 blends (19.3–23.9 MB), verified posed rig
+    deformation across all 7, scrubbed all private paths (`0` hits, exact fingerprint match), and verified isolated
+    `--factory-startup` open+append portability (`7/7 PORTABLE OK`).

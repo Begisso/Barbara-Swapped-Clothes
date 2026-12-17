@@ -54,6 +54,9 @@ FORCE = {
     'YaoYao': dict(keep_bone=r'^\+HairS [LR] B01'),                                             # bells
     'Diona': dict(drop_col=[(0.0, (0.75, 0.49, 0.25)), (0.0, (0.15, 0.13, 0.15))]),   # ears outside, tie of her hair tuft
     'Dori': dict(keep=[('Hair', 0.7)], hat_hair=True),                              # gold: brooch, glasses frame
+    'Anastasya': dict(keep_bone=r'^Bone_Bowknot'),                                  # ice-blue bow center crystals
+    'Ronova': dict(drop=[('Hair', 0.0)]),                                           # dark inner cheek/eye flaps on Hair mat
+    'Vodyanitsa': dict(keep=[('Body01', 0.0)], keep_bone=r'^Bone_Chain'),           # silver-teal tiara clasp & pearl chains
 }
 # donors whose own-ID-but-odd-coloured pieces are hair (streaks, ends, dark undersides), not ornaments
 STRICT_ID = {'Columbina', 'Dehya', 'Furina', 'Furina (Funingna)', 'Layla', 'Xianyun'}
@@ -1096,15 +1099,25 @@ def lower_back_collar(objs, neck, head_z, start=0.04, top_rel=1.15):
         P = world_points(o)
         vg = {g.index: g.name for g in o.vertex_groups}
         extra = np.zeros(len(P), bool)
+        dom_b = [''] * len(P)
         for v in me.vertices:
             if v.groups:
                 g = max(v.groups, key=lambda g: g.weight)
-                extra[v.index] = not vg.get(g.group, 'Bip001').startswith('Bip001')
+                bn = vg.get(g.group, 'Bip001')
+                dom_b[v.index] = bn
+                extra[v.index] = not bn.startswith('Bip001')
         sel = np.zeros(len(P), bool)
+        _SKIP_COLLAR = re.compile(r'wing|sun|halo|veil|cape|feather|ribbon|tail', re.I)
         for c in _islands(me):
             c = np.array(c)
-            if extra[c].mean() > 0.6 and P[c, 1].mean() > ny and P[c, 2].max() - nz > target:
-                sel[c] = True
+            if not (extra[c].mean() > 0.6 and P[c, 1].mean() > ny and P[c, 2].max() - nz > target):
+                continue
+            # Never squash wings, floating halos, veils, or tall back ornaments — collars stay close to the neck!
+            if np.mean([bool(_SKIP_COLLAR.search(dom_b[i])) for i in c]) > 0.3:
+                continue
+            if (P[c, 2].max() - nz > 0.24) or (np.abs(P[c, 0]).max() > 0.28) or (P[c, 1].min() > ny + 0.14):
+                continue
+            sel[c] = True
         if not sel.any():
             continue
         h = P[sel, 2] - nz
@@ -2066,7 +2079,14 @@ def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None, hair_
                     for o, c in cl:
                         kill[o][c] = True
                     info.append(('nape_remnant', int(len(pts)), round(float(dh), 3)))
-    for cl in _clusters(acc_objs, 0.025):
+    # Pre-collect cluster summaries so we never delete one half of a symmetric L/R hairpin/clip pair
+    # when Barbara's asymmetrical bangs sit slightly farther from one side than the other!
+    cls25 = _clusters(acc_objs, 0.025)
+    cl_meta = []
+    for cl in cls25:
+        pts_ = np.vstack([world_points(o)[c] for o, c in cl])
+        cl_meta.append((int(sum(len(c) for _, c in cl)), pts_.mean(0)))
+    for idx_cl, cl in enumerate(cls25):
         if all(kill[o][c].all() for o, c in cl):
             continue
         if hats and all(o in hats and hats[o][c].any() for o, c in cl):
@@ -2082,16 +2102,24 @@ def drop_loose(acc_objs, body_bvh, head_z, gap=0.02, keep=None, hats=None, hair_
                         break
             if dmin <= gap:
                 break
+        n_cl, ctr_cl = cl_meta[idx_cl]
+        has_mirror = (
+            abs(ctr_cl[0]) > 0.03 and any(
+                j != idx_cl and n_o == n_cl and abs(ctr_o[0] + ctr_cl[0]) < 0.025
+                and abs(ctr_o[1] - ctr_cl[1]) < 0.025 and abs(ctr_o[2] - ctr_cl[2]) < 0.025
+                for j, (n_o, ctr_o) in enumerate(cl_meta)
+            )
+        )
         top_ = min(float(world_points(o)[c][:, 2].min()) for o, c in cl) > head_z + 0.12
-        if (dmin > gap or (top_ and dmin > 0.006)) and dmin < 0.07 and dvec is not None and sum(len(c) for _, c in cl) >= 100:
+        if (dmin > gap or (top_ and dmin > 0.006) or (has_mirror and dmin > 0.008)) and dmin < 0.07 and dvec is not None and (n_cl >= 100 or has_mirror):
             for o, c in cl:
                 _move(o, np.array(c), dvec * (1.0 - 0.002 / dmin))
-            info.append(('set down', int(sum(len(c) for _, c in cl)), round(float(dmin), 3)))
+            info.append(('set down', n_cl, round(float(dmin), 3)))
             continue
         # small pieces (under 100 vertices) more than 8 mm off her head: remnants tied to the donor's own hair (Kachina's
         # ponytail holder came within 2 cm once her crown was scaled to the true head proportion)
-        if dmin > gap or (dmin > 0.008 and sum(len(c) for _, c in cl) < 100):
+        if dmin > gap or (dmin > 0.008 and n_cl < 100):
             for o, c in cl:
                 kill[o][c] = True
-            info.append(('float', int(sum(len(c) for _, c in cl)), round(float(dmin), 3)))
+            info.append(('float', n_cl, round(float(dmin), 3)))
     return kill, info

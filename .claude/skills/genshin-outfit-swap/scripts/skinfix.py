@@ -472,8 +472,8 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, barbara=None,
     obj.data.polygons.foreach_get('material_index', mi_)
     for slot, ms in enumerate(obj.material_slots):
         mat = ms.material
-        # every toon material but the face: skin is often on the Hair atlas (Ororon's legs/arms, stockings)
-        if mat is None or not mat.name.startswith('HoYoverse - ') or not mat.name.endswith((' Body', ' Hair', ' Dress')):
+        # every toon material but the face: skin is often on the Hair or Body01 atlas (Ororon's legs/arms, Vodyanitsa's body)
+        if mat is None or not mat.name.startswith('HoYoverse - ') or not mat.name.endswith((' Body', ' Body01', ' Hair', ' Dress', ' Dress01')):
             continue
         dif, lm = find_tex(mat, 'Diffuse'), lightmap_of(mat)
         if dif is None or lm is None or tuple(dif.size) != tuple(lm.size):
@@ -494,13 +494,13 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, barbara=None,
             fo = np.zeros(len(obj.data.vertices), bool)
             oba.data.foreach_get('value', fo)
             ob_tex = flagged_texels(obj, slot, fo, W, H)
-        if kind != 'Body' and ob_tex is not None:
+        if kind not in ('Body', 'Body01') and ob_tex is not None:
             # Hair/Dress atlases: normal skin rules, but only on texels of faces lying on the body
             skin, sid = skin_mask(obj, slot, DF, LM, ref, seed_tex=seed)
             if skin is not None:
                 skin = skin & ob_tex
         else:
-            skin, sid = skin_mask(obj, slot, DF, LM, ref, strict=(kind != 'Body'), seed_tex=seed)
+            skin, sid = skin_mask(obj, slot, DF, LM, ref, strict=(kind not in ('Body', 'Body01')), seed_tex=seed)
         if skin is not None and no_skin_below is not None:
             low = np.array([(obj.matrix_world @ p.center).z < no_skin_below and p.material_index == slot for p in obj.data.polygons])
             skin = skin & ~face_texels(obj, slot, low, W, H)
@@ -525,7 +525,7 @@ def fix_outfit(obj, body_type, out_dir, tag, reuse=True, ref=None, barbara=None,
                 sid = sid if skin is not None else 0
         if skin is not None and skin.sum() < 2000:
             skin = None
-        if skin is not None and kind != 'Body' and nk is None and ref is not None:
+        if skin is not None and kind not in ('Body', 'Body01') and nk is None and ref is not None:
             # white / grey cloth sharing the skin's material ID on a Hair/Dress atlas, taken in by the pale-skin growth
             # (Ningguang's white dress at the hips turned pink: "hip clothes clipping"): real skin there is about as
             # saturated as the donor's face skin (pale donors' 0.07-0.11), this was 0.05

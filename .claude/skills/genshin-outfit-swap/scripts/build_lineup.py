@@ -58,7 +58,7 @@ HEAD = 'Bip001 Head'
 # body types whose bodies differ from Barbara's at the hips: groin filled to her surface (a narrower donor crotch
 # dipped up to 2.4 cm inside her thighs)
 HIP_TYPES = ('Lady', 'Loli')
-STOCKINGS = {'Escoffier': 0.64}             # sheer white stockings in a skin-like white: nothing below this height is skin
+STOCKINGS = {'Escoffier': 0.64, 'Vesna': 0.85}             # sheer white stockings in a skin-like white: nothing below this height is skin
 BODY_BVH = None
 CUR_DISPLAY = ['']
 BARBARA_SKIN_INFO = None
@@ -693,9 +693,14 @@ def fit_head_accessories(acc_objs, hair, face, donor_face, s, safe, eyes_d=None,
     k = 1.0
     if donor_face is not None:
         dsz = headacc.head_centre(donor_face)[1]
-        k = float(_np.sqrt((bsz[0] * bsz[2]) / max(dsz[0] * dsz[2] * s * s, 1e-12)))
-        # (was 0.8-1.25: every kid outfit sat on 0.8 for a true ~0.72 and kept hats ~11 % too big - Klee; men on 1.25)
-        k = min(1.45, max(0.65, k))
+        if dsz[2] < 0.12:
+            # Genshin 6.x partial Face mask (mouth/cheeks only, ~0.06-0.09 m tall instead of full ~0.18-0.21 m head):
+            # preserve true 1:1 anime head size by undoing global body height scale s instead of clamping to 1.45!
+            k = min(1.20, max(0.85, 1.0 / max(s, 1e-6)))
+        else:
+            k = float(_np.sqrt((bsz[0] * bsz[2]) / max(dsz[0] * dsz[2] * s * s, 1e-12)))
+            # (was 0.8-1.25: every kid outfit sat on 0.8 for a true ~0.72 and kept hats ~11 % too big - Klee; men on 1.25)
+            k = min(1.45, max(0.65, k))
     for a in acc_objs:
         headacc.scale_about(a, hc, k)
     HP = headacc.world_points(hair)
@@ -1711,7 +1716,7 @@ def build_entry(idx, job):
             hgt = max(p_.z for p_ in pts) - min(p_.z for p_ in pts)
             wid = max(max(p_.x for p_ in pts) - min(p_.x for p_ in pts), max(p_.y for p_ in pts) - min(p_.y for p_ in pts))
             info['outfit_size'] = (round(wid, 2), round(hgt, 2))
-            ok = 0.6 < hgt < 2.4 and wid < 3.0 and min(p_.z for p_ in pts) > -0.3
+            ok = 0.6 < hgt < 2.6 and wid < 3.5 and min(p_.z for p_ in pts) > -0.85
         if not ok:
             for o in list(coll.objects):
                 bpy.data.objects.remove(o, do_unlink=True)
@@ -1929,9 +1934,28 @@ def render_turnaround(png):
     cam.data.lens = 50
     cam.data.sensor_fit = 'VERTICAL'
     cam.data.sensor_height = 36.0 * 1300 / 1100
-    tgt = Vector((0, 0, 0.94))
-    views = [('front', Vector((0, -2.75, 1.0))), ('left', Vector((2.75, 0, 1.0))),
-             ('right', Vector((-2.75, 0, 1.0))), ('back', Vector((0, 2.75, 1.0)))]
+    # Compute full entry world bbox; keep exact standard framing (dist=2.75, tgt_z=0.94) unless wings/cloak would clip
+    bpts = [o.matrix_world @ Vector(c) for o in entries[0][0].objects if o.type == 'MESH' and not o.hide_render for c in o.bound_box]
+    dist, tgt_z = 2.75, 0.94
+    if bpts:
+        x_ext = max(abs(p_.x) for p_ in bpts)
+        y_ext = max(abs(p_.y) for p_ in bpts)
+        z_min = min(p_.z for p_ in bpts)
+        z_max = max(p_.z for p_ in bpts)
+        h_span = z_max - z_min
+        w_span = 2.0 * max(x_ext, y_ext)
+        # Standard frame at 2.75 m covers w=1.98 m, z in [-0.23, 2.11]
+        if w_span > 1.85 or z_min < -0.18 or z_max > 2.05:
+            tgt_z = 0.5 * (z_min + z_max)
+            cam.data.sensor_height = 36.0
+            d_w = (w_span * 1.08) * 50.0 / 36.0
+            d_h = (h_span * 1.08) * 50.0 / 36.0
+            dist = max(2.75, d_w, d_h)
+            res = 2200 if dist > 4.0 else 1500
+            r.resolution_x, r.resolution_y = res, res
+    tgt = Vector((0, 0, tgt_z))
+    views = [('front', Vector((0, -dist, tgt_z + 0.06))), ('left', Vector((dist, 0, tgt_z + 0.06))),
+             ('right', Vector((-dist, 0, tgt_z + 0.06))), ('back', Vector((0, dist, tgt_z + 0.06)))]
     tiles = []
     for k, loc in views:
         cam.location = loc

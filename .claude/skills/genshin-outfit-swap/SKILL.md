@@ -523,3 +523,22 @@ that came through back toward the body. Only hidden points, only as far as the f
     inner thighs never cross-bleed normals), and dilated harmonic inpainting on `No Cap` hair crown to remove push-pull
     cap-shadow boundary lines.
   - Added `'Aemeath'` to `RIGID` in `build_lineup.py` and `"Aemeath": "Lady"` to `profiles7.json` / `"100"` to `numbering99.json`.
+- **2026-12-17**: **101 Anastasya** through **107 Vodyanitsa** (`stage_hiragara.py`, `stage_cwof.py`, `polish_new7.py`):
+  - Genshin 6.x hiragara FBX quirks: raw meshes have split vertices (`remove_doubles` MUST split cross-material edges first
+    and weld strictly within `(material_index, bone_class)` buckets so `Hair` never fuses into `Body`/`Dress`), vertex
+    colours named `Attribute` (rename to `Col`), only `UV0` (duplicate to `UV1`), and partial `Face` masks (~6–9 cm tall
+    instead of ~20 cm full head). In `fit_head_accessories`, `dsz[2] < 0.12` triggers `k = clamp(1/s, 0.85, 1.20)` so 6.x
+    head accessories aren't blown up to `1.45×`.
+  - Unity Material JSONs (`_SrcBlendMode == 5, _DstBlendMode == 10`, `_UseShadowRamp == 0`): smooth alpha-blended
+    gauzes/veils/ribbons (`MixShader(Transparent, BSDF, Diffuse.Alpha)`, `Use Vertex Color AO = 0` on flat-lightmap
+    shadowless ribbons, no Outlines GN) prevent peach shadow-ramp tinting and jagged outline speckles on wispy ribbons.
+  - `headacc.lower_back_collar` now excludes wing/halo/sun/veil/cape bones and collar-exceeding extents (`top > 24 cm`,
+    `|x| > 28 cm`, `y_min > neck_y + 14 cm`) so soaring wings and floating halos are never squashed down to neck height.
+  - `headacc.drop_loose` detects symmetric L/R mirror-twin clusters (< 100 verts) and seats them down onto Barbara's hair
+    instead of dropping one half due to Barbara's asymmetric bangs (Ronova's 97-vert crimson temple clips).
+  - `skinfix.py` now checks `Body01` and `Dress01` alongside `Body`/`Hair`/`Dress` (Vodyanitsa's bare skin lives on
+    `Body01`); `STOCKINGS['Vesna'] = 0.85` keeps Vesna's white stockings white all the way under her skirt hem.
+  - Single-sided stained-glass wings (Vesna's 428 `Mat_Wing` front-only triangles) must be duplicated with flipped normals
+    and transparent outlines so back views render bright stained glass instead of black.
+  - Added `101..107` to `profiles7.json` and `numbering99.json`; `build_lineup.py` `render_turnaround` auto-zooms for
+    wide wingspans / tall halos / floating cloaks (`1500`–`2200` px square frames when `w_span > 1.85` or `z` exceeds bounds).
