@@ -542,3 +542,20 @@ that came through back toward the body. Only hidden points, only as far as the f
     and transparent outlines so back views render bright stained glass instead of black.
   - Added `101..107` to `profiles7.json` and `numbering99.json`; `build_lineup.py` `render_turnaround` auto-zooms for
     wide wingspans / tall halos / floating cloaks (`1500`–`2200` px square frames when `w_span > 1.85` or `z` exceeds bounds).
+- **2026-12-19**: **108 Alice** through **114 Xiangling (New Year's Cheer)** (`stage_hiragara.py`,
+  `stage_lumine_cwxr.py`, `stage_mmd_pmx.py`, `polish_new7_wave2.py`):
+  - Models Resource split-channel PNGs (`_Diffuse + _a`, `_Lightmap_r/g/b/a`, `_Normalmap + _b`) and `.txt` Unity
+    Material JSONs assemble losslessly inside `stage_hiragara.py`; on Alice, UV-connected `Bone_Hat*` white feather
+    plume islands must be separated (`HatPlume`, suffix `HatTrim`) BEFORE `remove_doubles` or their `Bip001 Head` base
+    welds into the scalp Hair island and gets dropped.
+  - Mixed opaque + alpha-blended meshes (Charlotte *Hurlock Variations*' `Mat_Glass` on a 5-slot `Body`) must split
+    alpha-blend faces into `<obj>_Alpha` (no Outlines GN) at staging time so Barbara's skin material always finds a
+    free slot in the 5-slot Outlines GN modifier (`unmapped_outlines == []`).
+  - Unity Humanoid FBXs (`stage_lumine_cwxr.py`) whose neck skin is welded directly to a white dress must split edges
+    across `Lightmap.A > 0.85` (skin vs cloth) before welding, otherwise `bb_neckskin` tags the entire connected torso
+    dress island as skin.
+  - Japanese-rigged MMD PMX models (`stage_mmd_pmx.py`) carry vertex weights on `D` deformation leg bones (`左足D`,
+    `左ひざD`, `左足首D`, `左足先EX`) and arm twist chains (`腕捩1..3`, `手捩1..3`), and must keep a `Hair` mesh so
+    `headacc` can contact-fit hats/crowns; monster shadow ramps with blank-white skin rows (Signora rows 6/7/16/17)
+    must copy warm peach skin rows from `neutral_ramp.png` so mixed strap+skin faces match Barbara's skin seamlessly.
+  - `headacc.py`: `flesh` rejection now checks `f_acc <= 0.5` so `+Hat`/`+Crown` ivory/champagne feathers never drop.

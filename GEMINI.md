@@ -4,7 +4,7 @@ Two projects live here. Each has a skill with its pipeline, scripts and lessons;
 
 | Project | Skill | Result |
 |---|---|---|
-| Barbara in the female characters' outfits | `.claude/skills/genshin-outfit-swap` | 107 self-contained `.blend` files + turnaround PNGs |
+| Barbara in the female characters' outfits | `.claude/skills/genshin-outfit-swap` | 114 self-contained `.blend` files + turnaround PNGs |
 | Barbara's burst animation from video | `.claude/skills/video-to-blender-animation` | animated `.blend` matched to the footage |
 
 What was done so far, in order: `HISTORY.md`.

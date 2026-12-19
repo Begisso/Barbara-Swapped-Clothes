@@ -57,6 +57,8 @@ FORCE = {
     'Anastasya': dict(keep_bone=r'^Bone_Bowknot'),                                  # ice-blue bow center crystals
     'Ronova': dict(drop=[('Hair', 0.0)]),                                           # dark inner cheek/eye flaps on Hair mat
     'Vodyanitsa': dict(keep=[('Body01', 0.0)], keep_bone=r'^Bone_Chain'),           # silver-teal tiara clasp & pearl chains
+    'La Signora': dict(keep_bone=r'^\+(Crown|Earring)'),                           # Harbinger crown & red diamond earring
+    'Odette': dict(keep=[('Hair', 0.3)]),                                           # golden swan-neck crest & silver earring studs
 }
 # donors whose own-ID-but-odd-coloured pieces are hair (streaks, ends, dark undersides), not ornaments
 STRICT_ID = {'Columbina', 'Dehya', 'Furina', 'Furina (Funingna)', 'Layla', 'Xianyun'}
@@ -559,7 +561,7 @@ def accessory_mask(obj, head_mask, skin_ref, hair_col, log=None, head_z=None, ha
             ok, why = True, 'forced'
         elif (fkey in force.get('keep', ()) or zhi > force.get('high', 9.0)) and f_hairbone <= 0.5 and f_body <= 0.5:
             ok, why = True, 'forced'
-        elif flesh:
+        elif flesh and f_acc <= 0.5:
             ok, why = False, 'flesh'
         elif on_face:
             ok, why = False, 'face'

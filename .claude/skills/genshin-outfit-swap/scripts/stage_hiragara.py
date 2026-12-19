@@ -31,14 +31,15 @@ bpy.context.view_layer.update()
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 arm_mw = arm.matrix_world.copy()
 
-# Drop donor-only eye/brow/effect objects (keep Face for skinfix + headacc face-box/seam)
-DROP_OBJS = {'EffectMesh', 'EyeStar', 'Brow', 'Face_Eye', 'Pupil'}
+# Drop donor-only eye/brow/effect/skill objects (keep Face for skinfix + headacc face-box/seam)
+DROP_OBJS = {'EffectMesh', 'EyeStar', 'Brow', 'Face_Eye', 'Pupil', 'Eff_001', 'Eff_002'}
 # On Anastasya, Shell is a Unity fur-shell overlay without fur-shell alpha mask; check Fur vs Shell
 if SHORT == 'Anastasya':
     DROP_OBJS.add('Shell')
 
 for o in list(bpy.data.objects):
-    if o.type == 'MESH' and o.name.split('.')[0] in DROP_OBJS:
+    base_n = o.name.split('.')[0]
+    if o.type == 'MESH' and (base_n in DROP_OBJS or base_n.startswith('SkillObj_')):
         me_ = o.data
         bpy.data.objects.remove(o, do_unlink=True)
         if me_.users == 0:
@@ -151,6 +152,71 @@ def prep_mesh(o):
     log(f"  mesh {o.name:10s}: per-mat/bone welded verts {nv0}->{len(me.vertices)} faces {nf0}->{len(me.polygons)}")
 
 
+# Alice: separate Bone_Hat* white witch-hat feather plume islands from Body BEFORE welding
+# (otherwise remove_doubles merges their Bip001 Head base into the scalp Hair island!)
+if SHORT == 'Alice':
+    bo_a = bpy.data.objects.get("Body")
+    if bo_a is not None:
+        me_a = bo_a.data
+        hat_ids = {g.index for g in bo_a.vertex_groups if g.name.startswith('Bone_Hat')}
+        vs_hat = {v.index for v in me_a.vertices if any(g.group in hat_ids and g.weight > 0.01 for g in v.groups)}
+        if vs_hat and me_a.uv_layers:
+            uv0_a = me_a.uv_layers[0].data
+            vuv = {}
+            for p_ in me_a.polygons:
+                for li in p_.loop_indices:
+                    vi = me_a.loops[li].vertex_index
+                    if vi not in vuv:
+                        vuv[vi] = (round(uv0_a[li].uv.x, 3), round(uv0_a[li].uv.y, 3))
+            par = list(range(len(me_a.vertices)))
+            def _fnd(x):
+                while par[x] != x:
+                    par[x] = par[par[x]]
+                    x = par[x]
+                return x
+            kmap = {}
+            for v_ in me_a.vertices:
+                k_ = (round(v_.co.x, 4), round(v_.co.y, 4), round(v_.co.z, 4), vuv.get(v_.index, (0, 0)))
+                kmap.setdefault(k_, []).append(v_.index)
+            for grp in kmap.values():
+                r0 = _fnd(grp[0])
+                for x in grp[1:]:
+                    rx = _fnd(x)
+                    if r0 != rx:
+                        par[rx] = r0
+            for e_ in me_a.edges:
+                a_, b_ = _fnd(e_.vertices[0]), _fnd(e_.vertices[1])
+                if a_ != b_:
+                    par[a_] = b_
+            comps = {}
+            for i in range(len(me_a.vertices)):
+                comps.setdefault(_fnd(i), []).append(i)
+            plume_v = set()
+            for c_ in comps.values():
+                if any(i in vs_hat for i in c_):
+                    plume_v.update(c_)
+            if plume_v:
+                po = bo_a.copy()
+                po.data = bo_a.data.copy()
+                po.name = po.data.name = "HatPlume"
+                bpy.context.scene.collection.objects.link(po)
+                for ob_, keep_plume in ((bo_a, False), (po, True)):
+                    bm_ = bmesh.new()
+                    bm_.from_mesh(ob_.data)
+                    bm_.verts.ensure_lookup_table()
+                    del_v = [bm_.verts[i] for i in range(len(bm_.verts)) if (i in plume_v) != keep_plume]
+                    if del_v:
+                        bmesh.ops.delete(bm_, geom=del_v, context='VERTS')
+                    bm_.to_mesh(ob_.data)
+                    bm_.free()
+                    ob_.data.update()
+                # Ensure HatPlume is weighted to Bone_HatA01_R so headacc keeps all 15 feather islands cleanly!
+                po.vertex_groups.clear()
+                pg = po.vertex_groups.new(name='Bone_HatA01_R')
+                pg.add(list(range(len(po.data.vertices))), 1.0, 'REPLACE')
+                meshes.append(po)
+                log(f"  Alice HatPlume: separated {len(plume_v)} white feather verts from Body before welding")
+
 for o in meshes:
     prep_mesh(o)
 
@@ -207,10 +273,10 @@ if SHORT == 'Vodyanitsa':
                 bpy.data.objects.remove(to, do_unlink=True)
                 meshes.remove(to)
 
-# Anastasya & Vesna: delete elf-ear geometry (Body + Crystal/Cloth01_Extra verts weighted to Bone_Ear01_*)
+# Anastasya, Vesna & Alice: delete elf-ear geometry (Body + Crystal/Cloth01_Extra verts weighted to Bone_Ear01_*)
 # directly at staging time, re-parenting Anastasya's dangling earrings -> Bip001 Head, and re-parenting
 # Anastasya's long hanging black back ribbons (Bone_BowknotB01_M) -> Bip001 Spine2 so they stay outfit-scaled!
-if SHORT in ('Anastasya', 'Vesna'):
+if SHORT in ('Anastasya', 'Vesna', 'Alice'):
     bpy.context.view_layer.objects.active = arm
     arm.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT')
@@ -507,7 +573,9 @@ for b in arm.data.bones:
     # Donor hair chains -> +Hair ...
     elif re.match(r'^Bone_(Hair|EarHair|FaceHair)', n):
         rename_map[n] = "+Hair " + n[len("Bone_"):]
-    # Elf / fin ears -> +Ear ... (dropped by headacc BODY_BONE!)
+    # Elf / fin ears -> +Ear ... (dropped by headacc BODY_BONE!); preserve earrings (Bone_EarDrop*)
+    elif re.match(r'^Bone_EarDrop', n, re.I):
+        rename_map[n] = "+Earring " + n[len("Bone_"):]
     elif re.match(r'^Bone_(Ear0|Plume)', n):
         rename_map[n] = "+Ear " + n[len("Bone_"):]
     # Danica maid hat -> +Hat ...
@@ -586,8 +654,76 @@ def find_tex(name):
     return p
 
 
+def load_rgba_or_split(base_name, colorspace='sRGB'):
+    """Load standard RGBA PNG, or assemble split-channel Models-Resource PNGs (_Diffuse + _a, _Lightmap_r/g/b/a, _Normalmap + _b)."""
+    if not base_name:
+        return None
+    low = base_name.lower()
+    key = ("__split__", low, colorspace)
+    if key in img_cache:
+        return img_cache[key]
+
+    p_main = tex_files.get(low + ".png")
+    p_a = tex_files.get(low + "_a.png")
+    p_r = tex_files.get(low + "_r.png")
+    p_g = tex_files.get(low + "_g.png")
+    p_b = tex_files.get(low + "_b.png")
+
+    def _arr(path):
+        im_ = bpy.data.images.load(path)
+        w_, h_ = im_.size
+        a_ = np.empty(w_ * h_ * 4, np.float32)
+        im_.pixels.foreach_get(a_)
+        bpy.data.images.remove(im_)
+        return a_.reshape(h_, w_, 4)
+
+    # Case 1: Split 4-channel lightmap (_r, _g, _b, _a without combined .png)
+    if p_main is None and p_r and p_g and p_b:
+        ar = _arr(p_r); ag = _arr(p_g); ab = _arr(p_b)
+        aa = _arr(p_a) if p_a else np.ones_like(ar)
+        h, w = ar.shape[:2]
+        out = np.empty((h, w, 4), np.float32)
+        out[..., 0] = ar[..., 0]
+        out[..., 1] = ag[..., 0]
+        out[..., 2] = ab[..., 0]
+        out[..., 3] = aa[..., 0]
+        im = bpy.data.images.new(base_name + ".png", w, h, alpha=True)
+        im.colorspace_settings.name = colorspace
+        im.alpha_mode = 'CHANNEL_PACKED'
+        im.pixels.foreach_set(out.ravel())
+        im.pack()
+        img_cache[key] = im
+        log(f"  Assembled split RGBA texture {base_name} ({w}x{h})")
+        return im
+
+    # Case 2: Main PNG + separate _a.png (Diffuse + alpha) or _b.png (Normalmap + blue)
+    if p_main and (p_a or p_b):
+        am = _arr(p_main)
+        h, w = am.shape[:2]
+        if p_a:
+            aa = _arr(p_a)
+            am[..., 3] = aa[..., 0]
+        if p_b:
+            ab = _arr(p_b)
+            am[..., 2] = ab[..., 0]
+        im = bpy.data.images.new(base_name + ".png", w, h, alpha=True)
+        im.colorspace_settings.name = colorspace
+        im.alpha_mode = 'CHANNEL_PACKED'
+        im.pixels.foreach_set(am.ravel())
+        im.pack()
+        img_cache[key] = im
+        log(f"  Merged channel PNG into {base_name} ({w}x{h})")
+        return im
+
+    if p_main:
+        return load_img(p_main, colorspace)
+    return None
+
+
 def read_mat_json(mat_name):
     jp = os.path.join(mdir, mat_name + ".json")
+    if not os.path.exists(jp):
+        jp = os.path.join(mdir, mat_name + ".txt")
     if not os.path.exists(jp):
         return {}, {}
     jd = json.load(open(jp, encoding='utf-8'))
@@ -630,9 +766,9 @@ alpha_blend_mats = set()
 
 def make_toon_mat(new_name, orig_mat_name):
     tmap, fl = read_mat_json(orig_mat_name)
-    df_p = find_tex(tmap.get('_MainTex'))
-    lm_p = find_tex(tmap.get('_LightMapTex'))
-    nm_p = find_tex(tmap.get('_BumpMap'))
+    df_im = load_rgba_or_split(tmap.get('_MainTex'), 'sRGB')
+    lm_loaded = load_rgba_or_split(tmap.get('_LightMapTex'), 'Non-Color')
+    nm_im = load_rgba_or_split(tmap.get('_BumpMap'), 'Non-Color')
     rm_p = find_tex(tmap.get('_PackedShadowRampTex')) or fallback_ramp_path
 
     # Special case: Ronova Eff_Glow crimson orbs in her wings (vertex-colored crimson glow, no texture)
@@ -672,9 +808,7 @@ def make_toon_mat(new_name, orig_mat_name):
     m = tpl_body.copy()
     m.name = new_name
     m.use_backface_culling = False
-    df_im = load_img(df_p, 'sRGB') if df_p else None
-    lm_im = load_img(lm_p, 'Non-Color') if lm_p else make_flat_lm(new_name)
-    nm_im = load_img(nm_p, 'Non-Color') if nm_p else None
+    lm_im = lm_loaded if lm_loaded is not None else make_flat_lm(new_name)
     rm_im = load_img(rm_p, 'sRGB')
 
     df_node = None
@@ -704,9 +838,9 @@ def make_toon_mat(new_name, orig_mat_name):
             ins['Transparency Cutoff'].default_value = cutoff
             ins['Emission Strength'].default_value = emit_str
             ins['Use Normal Map'].default_value = 1.0 if nm_im else 0.0
-            ins['Use Lightmap AO'].default_value = 1.0 if lm_p else 0.0
+            ins['Use Lightmap AO'].default_value = 1.0 if lm_loaded is not None else 0.0
             # Never apply vertex-color AO shadow offset on shadowless / flat-lightmap translucent ribbons (e.g. Vodyanitsa TailDress)
-            ins['Use Vertex Color AO'].default_value = 0.0 if (is_alpha_blend and (lm_p is None or use_ramp < 0.5)) else 1.0
+            ins['Use Vertex Color AO'].default_value = 0.0 if (is_alpha_blend and (lm_loaded is None or use_ramp < 0.5)) else 1.0
             ins['Use Shadow Ramp'].default_value = 1.0 if use_ramp >= 0.5 else 0.0
 
     # Smooth alpha blending for Unity SrcAlpha/OneMinusSrcAlpha translucent ribbons/gauzes/veils
@@ -782,9 +916,11 @@ def slot_suffix(obj_name, orig_name):
         return "WingGlow"
     parts = orig_name.split("_Mat_")
     suf = parts[-1] if len(parts) > 1 else orig_name
-    # Non-hair outfit objects that happen to reuse _Mat_Hair (Anastasya's shoulder Fur!)
+    # Non-hair outfit/hat objects that happen to reuse _Mat_Hair (Anastasya's shoulder Fur, Alice's Hat!)
     if suf == "Hair" and obj_name == "Fur":
         return "Fur"
+    if suf == "Hair" and obj_name in ("Hat", "HatPlume"):
+        return "HatTrim"
     return suf
 
 
@@ -860,12 +996,50 @@ def split_if_over5(o):
     return [o, o2]
 
 
+def split_alpha_blend(o):
+    mats = [s.material for s in o.material_slots if s.material]
+    ab_idx = {i for i, m in enumerate(mats) if m in alpha_blend_mats}
+    if not ab_idx or len(ab_idx) == len(mats):
+        return [o]
+    o2 = o.copy()
+    o2.data = o.data.copy()
+    o2.name = o2.data.name = o.name + "_Alpha"
+    bpy.context.scene.collection.objects.link(o2)
+    for ob, keep_fn in ((o, lambda mi: mi not in ab_idx), (o2, lambda mi: mi in ab_idx)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_fn(f.material_index)], context='FACES')
+        dv = [v for v in bm.verts if not v.link_faces]
+        if dv:
+            bmesh.ops.delete(bm, geom=dv, context='VERTS')
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+        orig_mi = [p.material_index for p in ob.data.polygons]
+        used = sorted(set(orig_mi))
+        nm_, rm_ = [], {}
+        for oi in used:
+            m = ob.material_slots[oi].material
+            if m not in nm_:
+                nm_.append(m)
+            rm_[oi] = nm_.index(m)
+        ob.data.materials.clear()
+        for m in nm_:
+            ob.data.materials.append(m)
+        for p, oi in zip(ob.data.polygons, orig_mi):
+            p.material_index = rm_[oi]
+        ob.data.update()
+    log(f"  Split alpha-blend from {o.name} -> {o.name} ({len(o.material_slots)} opaque) + {o2.name} ({len(o2.material_slots)} alpha)")
+    return [o, o2]
+
+
 final_meshes = []
 for o in meshes:
     if o is face_obj:
         final_meshes.append(o)
     else:
-        final_meshes.extend(split_if_over5(o))
+        for sub in split_alpha_blend(o):
+            final_meshes.extend(split_if_over5(sub))
 
 # Remove unused template materials
 for tm in (tpl_body, tpl_outl, tpl_face):

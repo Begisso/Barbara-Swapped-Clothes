@@ -1152,7 +1152,7 @@ def barb_hair_colour():
         c = c[_np.isfinite(c[:, 0])]
         _BHC.append(_np.median(c, 0) if len(c) else _np.array([0.85, 0.74, 0.6]))
     return _BHC[0]
-RIGID = {'Noelle', 'Fischl (Highness)', 'Sangonomiya Kokomi', 'Chiori', 'Zibai', 'Beidou', 'YaoYao', 'Aino', 'Aemeath'}
+RIGID = {'Noelle', 'Fischl (Highness)', 'Sangonomiya Kokomi', 'Chiori', 'Zibai', 'Beidou', 'YaoYao', 'Aino', 'Aemeath', 'La Signora'}
 RIGID_EYES = set()
 NO_SEAT = {'Klee'}                  # loose cap hanging off the back of the head: seating it lifts it off
 HOOD_DOWN = set()                   # hood too small for the pigtails -> worn down, flattened on the back

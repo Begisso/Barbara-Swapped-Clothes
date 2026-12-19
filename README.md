@@ -1,6 +1,6 @@
 # Barbara Swapped Clothes
 
-Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **105 other characters** (Genshin Impact plus
+Barbara (Genshin Impact, Summertime Sparkle head) wearing the outfits of **112 other characters** (Genshin Impact plus
 Wuthering Waves' Aemeath), plus her own two outfits, as ready-to-use Blender files with the HoYoverse/Festivity toon
 shader set up. The outfits are those of the female characters: girls, tall women and kids.
 
@@ -191,6 +191,13 @@ The same files come as zips on the [Releases page](../../releases/tag/v1.0): `Ba
 | 105 | Ronova | [.blend](Barbara%20Swaps/105%20Ronova.blend) · [turnaround](Barbara%20Swaps/105%20Ronova.png) | same body type, taller rig → refit + body fit |
 | 106 | Vesna | [.blend](Barbara%20Swaps/106%20Vesna.blend) · [turnaround](Barbara%20Swaps/106%20Vesna.png) | same body type as Barbara (exact skeleton) → body fit |
 | 107 | Vodyanitsa | [.blend](Barbara%20Swaps/107%20Vodyanitsa.blend) · [turnaround](Barbara%20Swaps/107%20Vodyanitsa.png) | same body type as Barbara (exact skeleton) → body fit |
+| 108 | Alice | [.blend](Barbara%20Swaps/108%20Alice.blend) · [turnaround](Barbara%20Swaps/108%20Alice.png) | tall woman → refit + body fit |
+| 109 | Charlotte (Hurlock Variations) | [.blend](Barbara%20Swaps/109%20Charlotte%20%28Hurlock%20Variations%29.blend) · [turnaround](Barbara%20Swaps/109%20Charlotte%20%28Hurlock%20Variations%29.png) | same body type as Barbara (exact skeleton) → body fit |
+| 110 | Citlali (Stars and Smoke) | [.blend](Barbara%20Swaps/110%20Citlali%20%28Stars%20and%20Smoke%29.blend) · [turnaround](Barbara%20Swaps/110%20Citlali%20%28Stars%20and%20Smoke%29.png) | same body type, own skeleton → refit + body fit |
+| 111 | La Signora | [.blend](Barbara%20Swaps/111%20La%20Signora.blend) · [turnaround](Barbara%20Swaps/111%20La%20Signora.png) | tall woman (MMD PMX + GIMI lightmaps) → refit + body fit + Festivity shader |
+| 112 | Lumine (Heaven and Earth) | [.blend](Barbara%20Swaps/112%20Lumine%20%28Heaven%20and%20Earth%29.blend) · [turnaround](Barbara%20Swaps/112%20Lumine%20%28Heaven%20and%20Earth%29.png) | same body type, own skeleton → refit + body fit |
+| 113 | Odette | [.blend](Barbara%20Swaps/113%20Odette.blend) · [turnaround](Barbara%20Swaps/113%20Odette.png) | same body type as Barbara (exact skeleton) → body fit |
+| 114 | Xiangling (New Year's Cheer) | [.blend](Barbara%20Swaps/114%20Xiangling%20%28New%20Year%27s%20Cheer%29.blend) · [turnaround](Barbara%20Swaps/114%20Xiangling%20%28New%20Year%27s%20Cheer%29.png) | same body type (MMD PMX) → refit + body fit + Festivity shader |
 
 Not included: —.
 
@@ -211,6 +218,16 @@ and floating shoulder/thigh tattoo decals removed), plus **103 — La Signora (C
 PMX with soaring crimson moth wings and a C1-compressed floor-length gown (her moth mask, horns and whip/butterfly props
 excluded).
 
+**108–114** complete all playable Genshin Impact female characters through Version 7.3 and add four alternate outfits
+plus Alice and base La Signora: **108 — Alice** (Models Resource FBX with recombined split-channel RGBA textures, elf
+ears removed, and her full witch hat + soaring white feather plume), **109 — Charlotte (Hurlock Variations)**,
+**110 — Citlali (Stars and Smoke)** (*Whispers of Stars and Smoke*, floating plushie skill object excluded), and
+**113 — Odette** (Genshin 6.x/7.x FBX packs staged directly with authentic Material JSONs and 256×20 Shadow Ramps),
+**112 — Lumine (Heaven and Earth)** (*As Heaven and Earth Are Made Anew*, Unity Humanoid rig remapped to `Bip001` with
+authentic textures), **111 — La Signora** (base Fatui diplomat PMX paired with authentic GIMI lightmaps/ramps, Harbinger
+crown seated above Barbara's brow, and floor-leveled trailing train), and **114 — Xiangling (New Year's Cheer)** (PMX
+with synthesized per-material lightmaps and her Guoba beret).
+
 ## How it was made
 
 - [HISTORY.md](HISTORY.md): what was built and fixed, in order.
@@ -224,6 +241,7 @@ excluded).
   This is a non-commercial fan project.
 - Character models and textures: [GI-Assets](https://github.com/zeroruka/GI-Assets) by zeroruka; newer characters
   from [GI-Model-Importer-Assets](https://github.com/SilentNightSound/GI-Model-Importer-Assets) by SilentNightSound;
-  Aemeath FBX pack by nekopixil; Genshin 6.x NPC/Avatar FBX packs by hiragara; Crimson Witch of Flames PMX by Kemono Fantia.
+  Aemeath FBX pack by nekopixil; Genshin 6.x/7.x NPC/Avatar FBX packs by hiragara; Alice FBX from Models Resource;
+  Lumine alternate-outfit FBX by BlueVenom; La Signora PMX by purinmods; Crimson Witch of Flames PMX by Kemono Fantia.
 - Toon shader: [Festivity's Blender miHoYo shaders](https://github.com/festivize/Blender-miHoYo-Shaders); setup via
   [HoYoverse Setup Wizard](https://github.com/michael-gh1/Addons-And-Tools-For-Blender-miHoYo-Shaders).

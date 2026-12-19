@@ -140,3 +140,26 @@
     above Barbara's eyebrow, deduplicated packed textures across all 7 blends (19.3–23.9 MB), verified posed rig
     deformation across all 7, scrubbed all private paths (`0` hits, exact fingerprint match), and verified isolated
     `--factory-startup` open+append portability (`7/7 PORTABLE OK`).
+- **2026-12-19**: **108 Alice** through **114 Xiangling (New Year's Cheer)** (7 new outfits → 114 total, completing
+  all playable Genshin Impact female characters through Version 7.3):
+  - Extended `stage_hiragara.py` to support split-channel Models Resource PNGs (`_Diffuse + _a`, `_Lightmap_r/g/b/a`,
+    `_Normalmap + _b`) and `.txt` Unity Material JSONs (**108 Alice**, with elf-ear removal and pre-weld UV-island
+    separation of her 15-island soaring white witch-hat feather plume `HatPlume`), auto-drop `Eff_001`/`Eff_002` and
+    `SkillObj_*` meshes (**110 Citlali (Stars and Smoke)**, **113 Odette**), preserve `Bone_EarDrop*` as `+Earring`,
+    and split alpha-blended material faces (such as `Mat_Glass` on **109 Charlotte (Hurlock Variations)**) out of mixed
+    opaque meshes so Barbara's skin always keeps a free Outlines GN slot (`unmapped_outlines = []`).
+  - Built `stage_lumine_cwxr.py` for **112 Lumine (Heaven and Earth)** (*As Heaven and Earth Are Made Anew*): remaps
+    Unity Humanoid bones to Genshin `Bip001` while preserving all skirt/ribbon/hair chains, wires authentic Diffuse /
+    Lightmap / Normal / 256×20 Shadow Ramps + emissive `GlowyParts`, and splits skin (`LM.A > 0.85`) vs cloth edges
+    before welding so `bb_neckskin` never bleeds onto her white celestial dress.
+  - Built `stage_mmd_pmx.py` for Japanese-rigged MMD PMX models: **111 La Signora** (base Fatui diplomat form paired
+    with flipped-V authentic GIMI lightmaps & ramps with Barbara-matched peach skin rows 6/7/16/17 to prevent clavicle
+    patching, plus `+Crown 01` Harbinger crown & red earring) and **114 Xiangling (New Year's Cheer)** (unified Body +
+    Dress mesh with synthesized per-material 2K lightmaps and her `+Hat 01` Guoba beret).
+  - General pipeline upgrades: guarded `headacc.py`'s `flesh` rejection with `f_acc <= 0.5` so explicit `+Hat`/`+Crown`
+    champagne/white feathers are never dropped as flesh; added `FORCE` entries for `Odette` (`('Hair', 0.3)` golden
+    swan-neck crest & earring studs) and `La Signora` (`+Crown`/`+Earring`, added to `RIGID`).
+  - Post-build polish (`polish_new7_wave2.py`): raised La Signora's Harbinger crown `(+22 mm Y, +30 mm Z)` cleanly
+    above Barbara's brow and C1-leveled her trailing rear silk train to shoe-sole height, deduplicated packed textures
+    across all 7 blends (17.5–24.4 MB), verified posed-rig deformation, scrubbed all private paths (`0` hits, exact
+    fingerprint match), and verified isolated `--factory-startup` open+append portability (`7/7 PORTABLE OK`).
